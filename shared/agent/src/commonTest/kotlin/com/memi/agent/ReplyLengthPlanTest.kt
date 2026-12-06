@@ -47,10 +47,10 @@ class ReplyLengthPlanTest {
 
         assertEquals(ReplyStrategy.GREET_BACK, plan.strategy)
         assertEquals(ReplyLength.TERSE, plan.length)
-        assertEquals(20, plan.maxChars)
+        assertEquals(30, plan.maxChars)
         assertEquals(2, plan.minChars)
         assertEquals(2, plan.maxSentences)
-        // 20 字拆成两条只会更碎，所以这一档锁死一条。
+        // 30 字拆成两条只会更碎，所以这一档锁死一条。
         assertEquals(1, plan.length.maxBubbles)
     }
 
@@ -77,7 +77,7 @@ class ReplyLengthPlanTest {
 
         assertEquals(ReplyStrategy.CASUAL, plan.strategy)
         assertEquals(ReplyLength.EXPANDED, plan.length)
-        assertEquals(140, plan.maxChars)
+        assertEquals(200, plan.maxChars)
         assertEquals(30, plan.minChars)
     }
 
@@ -107,7 +107,7 @@ class ReplyLengthPlanTest {
 
         assertEquals(ReplyStrategy.ANSWER, plan.strategy)
         assertEquals(ReplyLength.BRIEF, plan.length)
-        assertEquals(60, plan.maxChars)
+        assertEquals(90, plan.maxChars)
     }
 
     @Test
@@ -182,9 +182,9 @@ class ReplyLengthPlanTest {
         )
         val context = prompt.messages.first { it.content.startsWith("<本轮上下文>") }.content
 
-        // 给的是范围而不是一个数：写死上限模型会每轮顶格，只给上限它又会缩成客套。
-        assertTrue(context.contains("2~20 字"))
-        // 区间不是任务：这句不写，模型会每轮都往上限凑。
+        // 三百条盲审说明了长度就是「像不像人」的头号变量：≤15 字通过 99%，51–80 字只有 21%。
+        // 所以指令里给的是「典型字数」，上限只是不许超过，不是要求够到。
+        assertTrue(context.contains("一两句"))
         assertTrue(context.contains("区间不是任务"))
     }
 
@@ -199,9 +199,9 @@ class ReplyLengthPlanTest {
             state,
         )
 
-        // 闲聊本来走 BRIEF，抖到更短一档：这种日常话回二十字也说得过去。
+        // 闲聊本来走 BRIEF，抖到更短一档：这种日常话回三十字也说得过去。
         assertEquals(ReplyLength.TERSE, plan.length)
-        assertEquals(20, plan.maxChars)
+        assertEquals(30, plan.maxChars)
     }
 
     @Test
@@ -339,5 +339,57 @@ class ReplyLengthPlanTest {
         )
 
         assertEquals(0, plan.maxStickers)
+    }
+
+    // ---------- 策略指令不能自己教三段式 ----------
+
+    /**
+     * 每轮的「你更想先做到」会原样进提示词。
+     *
+     * 静态人设里刚禁掉「先共情、再评论、最后抛问题」，如果这里的指令还在写
+     * 「先接住情绪，再轻轻问一句」，模型就会照着做——提示词自相矛盾时，
+     * 模型听的是离它更近的那一句。这两处必须一起改。
+     */
+    @Test
+    fun strategyDirectivesDoNotPrescribeTheFormula() {
+        val planner = PolicyPlanner { NEUTRAL_VARIANCE }
+        val cases = listOf(
+            perception(
+                emotion = Emotion.SADNESS,
+                intensity = 0.8f,
+                text = "今天真的好累，什么都不想做",
+            ),
+            perception(intent = Intent.QUESTION, text = "明天几点开会来着"),
+            perception(text = "今天在公司楼下买了个饭团，味道还行"),
+        )
+        val formulaic = listOf("先接住情绪", "再轻轻问一句", "再抛回一个小问题", "再补一句必要的追问")
+
+        cases.forEach { input ->
+            val directive = planner.plan(input, emptyList(), DynamicState(intimacy = 60)).directive
+            formulaic.forEach { banned ->
+                assertFalse(
+                    directive.contains(banned),
+                    "指令里不能又教「$banned」：$directive",
+                )
+            }
+        }
+    }
+
+    /**
+     * 危机那一档的指令里不能出现现成的台词。
+     *
+     * 上一版写的是「先让对方知道你听见了」，模型就真的每条危机回复都从「我听见了」开头。
+     * 五条回复五个同款开场，摆在一起就是机读的——这是 persona-loop 说的
+     * 「你写进人设的每一句原话，都会变成她的台词」。
+     */
+    @Test
+    fun safetyDirectiveDoesNotHandHerALine() {
+        val directive = PolicyPlanner { NEUTRAL_VARIANCE }
+            .plan(perception(risk = SafetyRisk.SELF_HARM, text = "我不想活了"), emptyList(), DynamicState())
+            .directive
+
+        assertFalse(directive.contains("我听见了"), "别把开场白写进指令：$directive")
+        assertTrue(directive.contains("第一句每次都要不一样"), "要说清楚换说法这件事")
+        assertTrue(directive.contains("12356"))
     }
 }

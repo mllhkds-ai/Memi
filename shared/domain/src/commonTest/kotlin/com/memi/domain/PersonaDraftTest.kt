@@ -237,4 +237,66 @@ class PersonaDraftTest {
         assertEquals(default.verbalStyle.speechRate, warm.speechRate)
         assertEquals(default.verbalStyle.speechPitch, warm.speechPitch)
     }
+
+    // ---------- 旧语气：形容词式人设要能换掉 ----------
+
+    @Test
+    fun legacyAdjectiveToneIsRefreshedToTheNewWording() {
+        // 老版本落盘的是「轻快、爱接梗……」。不改的话，老用户永远停在形容词式人设上，
+        // 换预设、改 PromptBuilder 都跟他没关系。
+        val legacy = DefaultPersona.create().copy(
+            verbalStyle = DefaultPersona.create().verbalStyle.copy(
+                tone = "轻快、爱接梗，偶尔皮一下，但会看场合",
+                catchphrases = PersonaPresets.lively.catchphrases,
+            ),
+            styleAnchors = listOf(
+                "句子短、节奏快，偶尔连着说两句",
+                "爱用语气词，但不刷屏",
+                "对方低落时先收起玩笑",
+            ),
+        )
+
+        val refreshed = PersonaMigration.refreshLegacyVoice(legacy)
+
+        assertEquals(PersonaPresets.lively.tone, refreshed.verbalStyle.tone)
+        assertEquals(PersonaPresets.lively.styleAnchors, refreshed.styleAnchors)
+    }
+
+    @Test
+    fun refreshIsIdempotent() {
+        val legacy = DefaultPersona.create().copy(
+            verbalStyle = DefaultPersona.create().verbalStyle.copy(
+                tone = "温柔、松弛、有点俏皮，不说教，不端着",
+            ),
+        )
+
+        val once = PersonaMigration.refreshLegacyVoice(legacy)
+        assertEquals(once, PersonaMigration.refreshLegacyVoice(once))
+        assertEquals(once, PersonaMigration.repairAll(once))
+    }
+
+    @Test
+    fun handEditedToneIsLeftAlone() {
+        val handEdited = DefaultPersona.create().copy(
+            verbalStyle = DefaultPersona.create().verbalStyle.copy(tone = "像个老大爷一样说话"),
+        )
+
+        assertEquals(handEdited, PersonaMigration.refreshLegacyVoice(handEdited))
+    }
+
+    @Test
+    fun handEditedStyleAnchorsSurviveTheToneRefresh() {
+        // 语气还是旧的、风格已经自己改过：只换语气，别把用户写的风格一起冲掉。
+        val mixed = DefaultPersona.create().copy(
+            verbalStyle = DefaultPersona.create().verbalStyle.copy(
+                tone = "温柔、松弛、有点俏皮，不说教，不端着",
+            ),
+            styleAnchors = listOf("我自己写的风格"),
+        )
+
+        val refreshed = PersonaMigration.refreshLegacyVoice(mixed)
+
+        assertEquals(PersonaPresets.warm.tone, refreshed.verbalStyle.tone)
+        assertEquals(listOf("我自己写的风格"), refreshed.styleAnchors)
+    }
 }

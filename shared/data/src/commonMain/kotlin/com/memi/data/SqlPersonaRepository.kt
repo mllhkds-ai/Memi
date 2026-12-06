@@ -145,7 +145,7 @@ class SqlPersonaRepository(
         }.getOrNull()
             // 早期版本漏拷了「称呼」，这里把旧默认值补成所选底色的那一句。
             // 幂等，读的时候顺手修，不用改表结构。
-            ?.let(PersonaMigration::repairLegacyAddressStyle)
+            ?.let(PersonaMigration::repairAll)
     }
 
     private fun decodeState(payload: String): DynamicState? = runCatching {

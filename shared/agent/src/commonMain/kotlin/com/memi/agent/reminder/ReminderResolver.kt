@@ -44,7 +44,9 @@ object ReminderResolver {
             return ReminderResolution.Ask(
                 draft = draft,
                 candidates = emptyList(),
-                question = "${quoted}我还没算准，能说成「明天下午三点」这样吗？",
+                // 原句后面还挂着「说成「周五下午三点」这样我就记得住」，是一条使用说明。
+                // 固定文案一轮里出现几次，就成了最好认的机器味；问一句就够。
+                question = "${quoted}是几号？",
             )
         }
 
@@ -166,9 +168,18 @@ object ReminderResolver {
             ?.takeIf { it.isNotBlank() }
             ?.let { "「$it」" }
             ?: "这个时间"
+        // 问句会原样出现在聊天里，所以只要够短、够像人话：
+        // 原来那句「……是明天上午 10 点（明天 10:00），还是明天晚上 10 点（明天 22:00）？你说一声，我按你的来。」
+        // 盲审三票全判不合格（像系统提示音）。这里只留「下午 1 点 / 凌晨 1 点」这种口语读法。
+        fun short(text: String): String = text
+            .substringBefore("（")
+            .removePrefix("今天")
+            .removePrefix("明天")
+            .removePrefix("后天")
+            .trim()
         return when (candidates.size) {
-            1 -> "${quoted}已经过了，要改成${candidates[0].text}吗？"
-            else -> "${quoted}是${candidates[0].text}，还是${candidates[1].text}？你说一声，我按你的来。"
+            1 -> "${quoted}已经过了，改成${short(candidates[0].text)}？"
+            else -> "${quoted}是${short(candidates[0].text)}，还是${short(candidates[1].text)}？"
         }
     }
 

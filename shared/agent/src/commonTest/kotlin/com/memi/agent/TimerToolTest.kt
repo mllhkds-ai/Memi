@@ -160,8 +160,9 @@ class TimerToolTest {
             ),
             ask.candidates.map { it.triggerAt },
         )
-        assertTrue(ask.question.contains("13:00"))
-        assertTrue(ask.question.contains("01:00"))
+        // 问句只留口语读法：下午 1 点 / 凌晨 1 点。带括号的 24 小时读法被判像系统提示音。
+        assertTrue(ask.question.contains("下午"), ask.question)
+        assertTrue(ask.question.contains("凌晨"), ask.question)
     }
 
     @Test
@@ -198,7 +199,10 @@ class TimerToolTest {
         assertTrue(draft?.needsExplicitDate == true)
         val resolution = ReminderResolver.resolve(draft, now, zone)
         val ask = resolution as ReminderResolution.Ask
-        assertTrue(ask.question.contains("还没算准"))
+        // 问句会原样出现在聊天里，末句原来是「……能说成「明天下午三点」这样吗？」，
+        // 盲审判它像系统提示音。现在只问该问的那一件事。
+        assertTrue(ask.question.contains("几号"), ask.question)
+        assertTrue(ask.question.endsWith("？"), "问句就该以问号收")
     }
 
     /** 「夜里一点」是明确的凌晨，不需要再问上午下午。 */
@@ -238,8 +242,8 @@ class TimerToolTest {
         assertNull(executor.lastTriggerAt)
         assertTrue(first.none { it is AgentEvent.ActionCardCommitted })
         val question = first.filterIsInstance<AgentEvent.BubbleCommitted>().single().message.content
-        assertTrue(question.contains("13:00"), question)
-        assertTrue(question.contains("01:00"), question)
+        assertTrue(question.contains("下午"), question)
+        assertTrue(question.contains("凌晨"), question)
 
         val second = facade.respond(session.id, "今天下午一点").toList()
 
@@ -410,8 +414,8 @@ class TimerToolTest {
 
         assertEquals(0, executor.timerCalls)
         val question = first.filterIsInstance<AgentEvent.BubbleCommitted>().single().message.content
-        assertTrue(question.contains("17:00"), question)
-        assertTrue(question.contains("05:00"), question)
+        assertTrue(question.contains("下午"), question)
+        assertTrue(question.contains("凌晨"), question)
 
         val second = facade.respond(session.id, "啊，今天下。").toList()
 

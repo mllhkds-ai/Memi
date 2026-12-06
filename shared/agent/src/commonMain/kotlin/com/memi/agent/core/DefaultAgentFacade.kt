@@ -267,7 +267,7 @@ class DefaultAgentFacade(
                         working = working,
                         previousState = previousState,
                         perception = perception,
-                        reply = "我可以帮你写日历，但还需要明确的时间和事项，比如「明天下午3点约牙医」。",
+                        reply = "要记什么？时间跟事一起说，像「明天下午三点约牙医」。",
                         confirmation = null,
                         emitEvent = { event -> emit(event) },
                     )

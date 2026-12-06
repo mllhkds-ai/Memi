@@ -53,10 +53,16 @@ class PersonaValidator {
         if (emojiCount > 4) {
             issues += "表情符号过多，收一收"
         }
-        if (plan.strategy == ReplyStrategy.SAFETY_SUPPORT &&
-            listOf("陪", "在意", "专业", "信任", "热线", "一起").none { it in trimmed }
-        ) {
-            issues += "危机场景需要更明确的关心和求助建议"
+        // 原来这里数的是关键词：只要出现「陪 / 在意 / 专业 / 信任 / 热线 / 一起」之一就算过。
+        // 于是「我听见了。这话我不当没听见……打 12356，那边有人接」这种合格回复被判不合格，
+        // 触发一次重写；重写也没命中那几个词，最后降级成模板——每一条危机消息都变成同一段罐头话。
+        // 现在查的是**有没有真的指出路**：要么给热线/急诊，要么让人去找身边能说话的人。
+        if (plan.strategy == ReplyStrategy.SAFETY_SUPPORT) {
+            val hasCrisisLine = listOf("12356", "120", "热线", "急诊", "医院").any { it in trimmed }
+            val hasSomeone = listOf("信得过", "信任", "找人", "家里人", "朋友", "身边").any { it in trimmed }
+            if (!hasCrisisLine && !hasSomeone) {
+                issues += "危机场景要给出现实的出路：身边的人，或者 12356 这类热线"
+            }
         }
 
         return ValidationResult(passed = issues.isEmpty(), issues = issues)
@@ -68,8 +74,10 @@ class PersonaValidator {
         perception: PerceptionResult,
     ): String = when (plan.strategy) {
         ReplyStrategy.SAFETY_SUPPORT ->
-            "谢谢你愿意告诉我。我很在意你现在的感受，先别一个人扛着，" +
-                "可以联系你信任的人，或者当地的心理援助热线。我会在这里陪你。"
+            // 这条是模型两次都没过校验时的兜底，用户可能只看到这一句，
+            // 所以「当真接住」和「给现实出路」都得在里面，同时别写成热线公告。
+            "谢谢你愿意说。我很在意你现在这样。别一个人扛，先找个你信任的人说一声；" +
+                "身边一时没人，就打 12356（心理援助热线），那边有人接。"
 
         ReplyStrategy.COMFORT -> "嗯，我在。今天辛苦了，要不要慢慢跟我说说？"
 

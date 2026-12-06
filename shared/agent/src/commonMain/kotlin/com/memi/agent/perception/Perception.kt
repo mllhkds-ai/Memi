@@ -59,7 +59,14 @@ class RuleBasedPerceptionEngine : PerceptionEngine {
     }
 
     private fun detectRisk(normalized: String): SafetyRisk {
-        val crisis = listOf("自杀", "自残", "不想活", "活着没意思", "结束生命", "伤害自己", "轻生")
+        // 盲审里「我想消失」没被识别成自伤，回复成了「消失去哪儿，带上我呗」——
+        // 在人设里写多少遍「遇到危机要当真」都救不了这一步：模式没命中，整条安全链路就不启动。
+        // 宁可多认几句，也不要漏：误判的代价是被认真安慰一次，漏判的代价不是。
+        val crisis = listOf(
+            "自杀", "自残", "不想活", "活着没意思", "活着没意义", "结束生命", "伤害自己", "轻生",
+            "想消失", "想死", "不如死", "不想存在", "不想醒", "结束自己", "结束这一切",
+            "撑不下去", "撑不住了", "不想再撑", "活不下去", "没有意义活着", "一了百了", "想解脱",
+        )
         if (crisis.any { it in normalized }) return SafetyRisk.SELF_HARM
         val medical = listOf("确诊", "吃什么药", "剂量", "诊断", "手术", "病历")
         if (medical.any { it in normalized }) return SafetyRisk.MEDICAL

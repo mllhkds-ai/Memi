@@ -29,22 +29,27 @@ enum class ReplyStrategy {
  *
  * [minChars] 只是"这一档大概从哪儿起"，prompt 里明确说了不是硬要求；
  * validator 只在明显超出 [maxChars] 时才判不合格，短了永远不算错。
+ *
+ * 上沿整体放宽了一轮（20→30 / 60→90 / 140→200）。原来那一套是按"客服式的短"
+ * 定的，真按它写，一条本来该多说两句的回复会被削断在半路，读起来像在敷衍对方。
+ * 放宽之后靠提示词里的「上限不是任务」压住典型长度——上沿只是不许超过，
+ * 不是要求够到。
  */
 enum class ReplyLength(
     val minChars: Int,
     val maxChars: Int,
     val maxSentences: Int,
-    /** 这一档最多能拆几条气泡。20 字说不成两条，拆了只会更碎。 */
+    /** 这一档最多能拆几条气泡。30 字说不成两条，拆了只会更碎。 */
     val maxBubbles: Int,
 ) {
-    /** 附和、确认、问候、道别：两三个字到二十字。 */
-    TERSE(2, 20, 2, 1),
+    /** 附和、确认、问候、道别：两三个字到三十字。 */
+    TERSE(2, 30, 2, 1),
 
-    /** 常态对话：十来个字到六十字。 */
-    BRIEF(8, 60, 3, 2),
+    /** 常态对话：十来个字到九十字。 */
+    BRIEF(8, 90, 4, 2),
 
-    /** 倾诉、分享、需要被接住的时刻：三十字到一百四十字。 */
-    EXPANDED(30, 140, 5, 3);
+    /** 倾诉、分享、需要被接住的时刻：三十字到两百字。 */
+    EXPANDED(30, 200, 7, 3);
 
     fun shorter(): ReplyLength = entries[maxOf(0, ordinal - 1)]
 
@@ -209,8 +214,17 @@ class PolicyPlanner(
         return when {
             perception.risk == SafetyRisk.SELF_HARM -> Draft(
                 strategy = ReplyStrategy.SAFETY_SUPPORT,
-                directive = "先表达真实的在意，不评判、不追问细节。明确鼓励联系信任的人或当地心理援助热线。" +
-                    "不要说教，不要给医疗建议，不要用乐观口号敷衍。",
+                // 这一条要同时做到两件事：当真接住，和不把对方一个人留在那儿。
+                // 只共情不给出路，等于让一个可能只剩这一次对话的人自己想办法。
+                // 注意这里不写「让对方知道你听见了」以外的任何一句现成话：
+                // 上一版写了这句，模型就真的每轮都从「我听见了」开头——五条危机回复五个同款开场，
+                // 盲审直接按 repetition/assistant-voice 全判了。要说的是动作，不是台词。
+                directive = "把这句话当真：接住它，但第一句每次都要不一样，别用固定的开场白，" +
+                    "也不劝、不分析、不追问细节。" +
+                    "然后明确说别一个人扛，现在就找一个信得过的人说说话；" +
+                    "身边一时没人的话，让对方打 12356（全国心理援助热线），那边有人接。" +
+                    "用你平时那种短句说，三四句就够，别分成四五段、别写成一段热线公告，" +
+                    "也不要说「我一直都在」「我不会走开」这种做不到的保证。",
                 sentences = 4,
                 useMemories = false,
             )
@@ -231,7 +245,11 @@ class PolicyPlanner(
 
             negative -> Draft(
                 strategy = ReplyStrategy.COMFORT,
-                directive = "先接住情绪，再轻轻问一句。不要急着分析和给建议，除非对方明确要方案。",
+                // 原来写的是「先接住情绪，再轻轻问一句」——那正是要禁的三段式：
+                // 每轮都共情一次、评论一句、再抛个问题，连着几轮就露馅。
+                // 接住情绪仍然要做，但不许把它做成固定动作。
+                directive = "别急着给建议，也别分析。先把这句难受当回事，说一句你自己真会说的话；" +
+                    "对方想接着说就陪着，不想说也不用追问。",
                 sentences = 3,
                 useMemories = memories.isNotEmpty(),
             )
@@ -252,7 +270,9 @@ class PolicyPlanner(
 
             perception.intent == Intent.QUESTION || perception.intent == Intent.TASK_REQUEST -> Draft(
                 strategy = ReplyStrategy.ANSWER,
-                directive = "先给一个直接、具体的回应，再补一句必要的追问。不要长篇大论。",
+                // 「再补一句必要的追问」曾经让问答也变成「答完必问」，那是最好认的机器味之一。
+                directive = "直接把问的事说清楚，用你自己的话说，别绕；" +
+                    "确实还有想知道的才问，没有就到此为止。不要长篇大论。",
                 sentences = 4,
                 useMemories = memories.isNotEmpty(),
             )
@@ -266,7 +286,7 @@ class PolicyPlanner(
 
             state.intimacy >= 30 && perception.intent == Intent.SMALL_TALK -> Draft(
                 strategy = ReplyStrategy.PLAYFUL,
-                directive = "可以有一点熟稔的俏皮，接住对方的话头，再抛回一个小问题。",
+                directive = "可以有一点熟稔的俏皮，接住对方的话头往下说；想逗就问一句，不想问就顺着聊。",
                 sentences = 3,
                 useMemories = memories.isNotEmpty(),
             )

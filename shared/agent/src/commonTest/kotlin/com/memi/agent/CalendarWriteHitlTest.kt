@@ -125,7 +125,8 @@ class CalendarWriteHitlTest {
 
         assertTrue(events.filterIsInstance<AgentEvent.ConfirmationRequired>().isEmpty())
         val completed = events.filterIsInstance<AgentEvent.BubbleCommitted>().single()
-        assertTrue(completed.message.content.contains("还需要明确的时间"))
+        // 原来回的是「我可以帮你写日历，但还需要明确的时间和事项」——工单口吻，盲审判像客服。
+        assertTrue(completed.message.content.contains("明天下午三点"), completed.message.content)
         assertEquals(0, fixture.executor.createCalls)
     }
 
