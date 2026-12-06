@@ -1,0 +1,31 @@
+-- 已排上的倒计时。
+-- AlarmManager 能扛住进程被杀，扛不住关机：重启后系统什么都不记得，
+-- 只能靠这张表把还没响的提醒重新排回去。
+CREATE TABLE IF NOT EXISTS timer_alarm (
+    notification_id INTEGER NOT NULL PRIMARY KEY,
+    trigger_at INTEGER NOT NULL,
+    minutes INTEGER NOT NULL,
+    label TEXT,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS timer_alarm_trigger_idx ON timer_alarm(trigger_at);
+
+insertTimer:
+INSERT OR REPLACE INTO timer_alarm(notification_id, trigger_at, minutes, label, created_at)
+VALUES (?, ?, ?, ?, ?);
+
+deleteTimer:
+DELETE FROM timer_alarm WHERE notification_id = ?;
+
+allTimers:
+SELECT * FROM timer_alarm ORDER BY trigger_at ASC;
+
+timerById:
+SELECT * FROM timer_alarm WHERE notification_id = ?;
+
+dueTimers:
+SELECT * FROM timer_alarm WHERE trigger_at <= ? ORDER BY trigger_at ASC;
+
+deleteAllTimers:
+DELETE FROM timer_alarm;

@@ -1,0 +1,11 @@
+-- 从 v3 升级：倒计时落库，供重启后重建闹钟。
+-- 只加表，不动既有表，旧数据原样保留。
+CREATE TABLE IF NOT EXISTS timer_alarm (
+    notification_id INTEGER NOT NULL PRIMARY KEY,
+    trigger_at INTEGER NOT NULL,
+    minutes INTEGER NOT NULL,
+    label TEXT,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS timer_alarm_trigger_idx ON timer_alarm(trigger_at);

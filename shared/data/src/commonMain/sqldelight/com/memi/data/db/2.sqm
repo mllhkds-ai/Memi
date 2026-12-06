@@ -1,0 +1,10 @@
+-- 从 v2 升级：消息模型加入多形态块与轮次信息。
+-- 只加列、不重建表：旧版本 APK 仍能打开新库（多余列被忽略），降级安全。
+ALTER TABLE chat_message ADD COLUMN blocks_json TEXT NOT NULL DEFAULT '';
+ALTER TABLE chat_message ADD COLUMN turn_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE chat_message ADD COLUMN burst_index INTEGER NOT NULL DEFAULT 0;
+
+-- 老消息各自成一轮，避免 turn_id 为空时按轮聚合把整段历史并成一坨。
+UPDATE chat_message SET turn_id = id WHERE turn_id = '';
+
+CREATE INDEX IF NOT EXISTS chat_message_turn_idx ON chat_message(turn_id, burst_index);

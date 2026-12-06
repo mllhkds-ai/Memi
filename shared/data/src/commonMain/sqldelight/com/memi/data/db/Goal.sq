@@ -1,0 +1,35 @@
+CREATE TABLE goal (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    source TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    due_at INTEGER,
+    completed_at INTEGER,
+    note TEXT,
+    session_id TEXT,
+    original_text TEXT
+);
+
+CREATE INDEX goal_status_due_idx ON goal(status, due_at);
+
+allGoals:
+SELECT * FROM goal ORDER BY created_at DESC;
+
+openGoals:
+SELECT * FROM goal WHERE status = 'OPEN' ORDER BY
+    CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at ASC;
+
+goalById:
+SELECT * FROM goal WHERE id = ? LIMIT 1;
+
+insertGoal:
+INSERT OR REPLACE INTO goal(
+    id, title, source, status, created_at, due_at, completed_at, note, session_id, original_text
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateGoalStatus:
+UPDATE goal SET status = ?, completed_at = ? WHERE id = ?;
+
+deleteAllGoals:
+DELETE FROM goal;

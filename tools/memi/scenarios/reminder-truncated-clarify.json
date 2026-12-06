@@ -1,0 +1,61 @@
+{
+  "name": "reminder-truncated-clarify-still-arms",
+  "steps": [
+    {
+      "type": "command",
+      "command": "time.set",
+      "args": { "at": "2026-12-06T15:40:00+08:00" }
+    },
+    {
+      "type": "command",
+      "command": "model.mock",
+      "args": {
+        "enabled": true,
+        "strict": false,
+        "queues": {
+          "chat": [
+            { "chunks": ["好，今天下午五点。换全套，别把枕套落下。"], "chunkDelayMs": 0 }
+          ]
+        }
+      }
+    },
+    {
+      "type": "command",
+      "command": "chat.send",
+      "args": { "text": "五点钟的时候提醒我一下，我要换床单、被套之类的。" },
+      "followJob": true,
+      "timeout": 60
+    },
+    {
+      "type": "command",
+      "command": "chat.send",
+      "args": { "text": "啊，今天下。" },
+      "followJob": true,
+      "timeout": 120
+    }
+  ],
+  "assertions": [
+    {
+      "type": "sql",
+      "sql": "select count(*) as n from timer_alarm",
+      "equals": [{ "n": 1 }]
+    },
+    {
+      "type": "sql",
+      "sql": "select trigger_at, label from timer_alarm order by created_at desc limit 1",
+      "equals": [{ "trigger_at": 1796547600000, "label": "换床单、被套之类的" }]
+    },
+    {
+      "type": "command",
+      "command": "cards.list",
+      "path": "cards.0.payload.timeText",
+      "equals": "今天 17:00"
+    },
+    {
+      "type": "command",
+      "command": "cards.list",
+      "path": "cards.0.payload.state",
+      "equals": "SUCCESS"
+    }
+  ]
+}

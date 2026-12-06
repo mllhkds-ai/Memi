@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 诊断包写在 cache/diagnostics，分享完由系统清理。 -->
+    <cache-path
+        name="diagnostics"
+        path="diagnostics/" />
+</paths>

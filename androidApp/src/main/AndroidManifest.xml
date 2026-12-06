@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 使用情况访问：特殊访问，普通应用无法直接授予；Shizuku 可一键打开。 -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- 勿扰访问：场景勿扰用；同样走特殊访问。 -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- 电池优化白名单：用于「提醒可靠性」里的一键设置（自用，不走商店审核）。 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 通知摘要需要把通知里的包名翻成应用名；自用版本直接放开包可见性。 -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <!-- targetSdk 33+ 下 SCHEDULE_EXACT_ALARM 默认不授予，倒计时会被 Doze 拖成"晚几分钟"。
+         USE_EXACT_ALARM 在 13+ 自动授予，正好对应"到点提醒"这个核心功能；
+         上架前若要过 Play 审核，需要确认符合闹钟/日历类应用的豁免条件。 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+ 包可见性：Shizuku 本体与通知来源应用都需要被看见。 -->
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
+
+    <application
+        android:name=".MemiApp"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:extractNativeLibs="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Memi">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- 诊断包分享：只暴露应用缓存目录，不改存储权限模型。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Shizuku binder：只在用户装了 Shizuku/Sui 时才有实际作用。 -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- 到点提醒：组件定向唤起，不需要 intent-filter。 -->
+        <receiver
+            android:name=".tool.TimerAlarmReceiver"
+            android:exported="false" />
+        <!-- 开机后把闹钟和周期扫描重新排回去。这些 action 都是系统保护广播，
+             第三方应用发不出来，放开 exported 只为确保能收到。 -->
+        <receiver
+            android:name=".tool.BootCompletedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".proactive.ProactiveScanReceiver"
+            android:exported="false" />
+
+        <!-- 每晚 22:00 的摘要：只在开关打开时才有实际通知。 -->
+        <receiver
+            android:name=".notify.DailyDigestReceiver"
+            android:exported="false" />
+
+        <!-- 周日/月初 21:00 生成周/月回顾；只写本地缓存。 -->
+        <receiver
+            android:name=".review.ReviewGenerationReceiver"
+            android:exported="false" />
+
+        <!-- 只读通知摘要：只有用户打开「通知摘要」后才落库，不撤回/不改写通知。 -->
+        <service
+            android:name=".notify.MemiNotificationListener"
+            android:label="@string/app_name"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- 桌面小组件：只读她的名字/相伴天数/下一个提醒。 -->
+        <receiver
+            android:name=".widget.MemiWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_memi_info" />
+        </receiver>
+    </application>
+
+</manifest>

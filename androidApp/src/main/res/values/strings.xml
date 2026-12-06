@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Memi</string>
+    <string name="widget_name">米米</string>
+    <string name="widget_description">她的状态和下一个提醒</string>
+    <string name="widget_hint">点一下和她说说话</string>
+</resources>

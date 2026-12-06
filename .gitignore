@@ -1,0 +1,32 @@
+*.iml
+.gradle
+.kotlin
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+**/build/
+.workbuddy-ai
+.log
+
+# 内部设计文档，不随仓库发布
+docs/
+
+# 打包产物与本地构建日志
+dist/
+build-logs/
+
+# 签名密钥与密码，绝不入库
+/keystore
+keystore.properties
+*.jks
+*.keystore
+
+# 调试 CLI 的本机快照/会话（含聊天与记忆数据，绝不入库）
+/.memi
+__pycache__/
+*.pyc

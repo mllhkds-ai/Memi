@@ -1,0 +1,35 @@
+CREATE TABLE intention_profile (
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    contexts TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    evidence_count INTEGER NOT NULL,
+    first_seen_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    last_verified_at INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    source_session_id TEXT,
+    superseded_by TEXT
+);
+
+CREATE INDEX intention_status_idx ON intention_profile(status, confidence);
+
+allIntentions:
+SELECT * FROM intention_profile ORDER BY confidence DESC, last_verified_at DESC;
+
+intentionBySubject:
+SELECT * FROM intention_profile WHERE subject = ? LIMIT 1;
+
+insertIntention:
+INSERT OR REPLACE INTO intention_profile(
+    id, kind, subject, statement, contexts, confidence, evidence_count,
+    first_seen_at, last_seen_at, last_verified_at, status, source_session_id, superseded_by
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateIntentionStatus:
+UPDATE intention_profile SET status = ? WHERE id = ?;
+
+deleteAllIntentions:
+DELETE FROM intention_profile;

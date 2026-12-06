@@ -1,0 +1,41 @@
+CREATE TABLE proactive_suggestion (
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    level TEXT NOT NULL,
+    status TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    trigger_at INTEGER NOT NULL,
+    event_start_at INTEGER,
+    related_id TEXT,
+    dedupe_key TEXT NOT NULL
+);
+
+CREATE INDEX proactive_status_idx ON proactive_suggestion(status, trigger_at);
+
+pendingSuggestions:
+SELECT * FROM proactive_suggestion WHERE status = 'PENDING' ORDER BY trigger_at ASC;
+
+visibleSuggestions:
+SELECT * FROM proactive_suggestion
+WHERE status = 'PENDING' OR status = 'SHOWN'
+ORDER BY created_at DESC;
+
+allSuggestions:
+SELECT * FROM proactive_suggestion ORDER BY created_at DESC;
+
+suggestionByDedupeKey:
+SELECT * FROM proactive_suggestion WHERE dedupe_key = ? LIMIT 1;
+
+insertSuggestion:
+INSERT OR REPLACE INTO proactive_suggestion(
+    id, kind, level, status, title, body, created_at, trigger_at,
+    event_start_at, related_id, dedupe_key
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateSuggestionStatus:
+UPDATE proactive_suggestion SET status = ? WHERE id = ?;
+
+deleteAllSuggestions:
+DELETE FROM proactive_suggestion;

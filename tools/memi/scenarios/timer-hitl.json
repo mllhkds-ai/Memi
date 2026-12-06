@@ -1,0 +1,30 @@
+{
+  "name": "p1-timer-hitl",
+  "steps": [
+    {
+      "type": "command",
+      "command": "time.set",
+      "args": { "at": "2026-12-06T10:00:00+08:00" }
+    },
+    {
+      "type": "command",
+      "command": "chat.send",
+      "args": { "text": "一分钟后提醒我喝水" },
+      "followJob": true,
+      "timeout": 120
+    }
+  ],
+  "assertions": [
+    {
+      "type": "sql",
+      "sql": "select minutes, label from timer_alarm order by created_at desc limit 1",
+      "equals": [{ "minutes": 1, "label": "喝水" }]
+    },
+    {
+      "type": "command",
+      "command": "cards.list",
+      "path": "cards.0.payload.kind",
+      "equals": "TIMER"
+    }
+  ]
+}

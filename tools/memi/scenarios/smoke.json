@@ -1,0 +1,48 @@
+{
+  "name": "p1-memory-smoke",
+  "steps": [
+    {
+      "type": "command",
+      "command": "time.set",
+      "args": { "at": "2026-12-06T10:00:00+08:00" }
+    },
+    {
+      "type": "command",
+      "command": "memory.seed",
+      "args": {
+        "items": [
+          {
+            "id": "mem-scenario-smoke",
+            "content": "用户在做场景断言调试",
+            "category": "FACT",
+            "keywords": ["场景", "断言", "调试"]
+          }
+        ]
+      }
+    },
+    {
+      "type": "command",
+      "command": "memory.recall",
+      "args": { "text": "场景断言", "limit": 5 }
+    }
+  ],
+  "assertions": [
+    {
+      "type": "sql",
+      "sql": "select count(*) as n from memory_item where id = ?",
+      "params": ["mem-scenario-smoke"],
+      "equals": [{ "n": 1 }]
+    },
+    {
+      "type": "state",
+      "path": "counts.memories",
+      "equals": 1
+    },
+    {
+      "type": "command",
+      "command": "vectors.status",
+      "path": "count",
+      "equals": 1
+    }
+  ]
+}

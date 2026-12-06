@@ -1,0 +1,12 @@
+{
+  "name": "ui-memory-nav",
+  "steps": [
+    { "type": "ui", "action": "tap-desc", "value": "打开侧边栏" },
+    { "type": "ui", "action": "tap-text", "value": "记忆" },
+    { "type": "ui", "action": "wait", "text": "她懂你", "timeout": 6 }
+  ],
+  "assertions": [
+    { "type": "ui", "text": "她懂你" },
+    { "type": "ui", "text": "记忆" }
+  ]
+}

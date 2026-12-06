@@ -1,0 +1,103 @@
+CREATE TABLE memory_item (
+    id TEXT NOT NULL PRIMARY KEY,
+    layer TEXT NOT NULL,
+    category TEXT NOT NULL,
+    content TEXT NOT NULL,
+    keywords TEXT NOT NULL,
+    importance REAL NOT NULL,
+    emotional_valence REAL NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_accessed_at INTEGER NOT NULL,
+    access_count INTEGER NOT NULL,
+    ttl_at INTEGER,
+    status TEXT NOT NULL,
+    session_id TEXT,
+    evidence_count INTEGER NOT NULL DEFAULT 1,
+    last_seen_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX memory_status_idx ON memory_item(status, importance);
+CREATE INDEX memory_session_idx ON memory_item(session_id);
+
+-- 整理周期自己的小账本：记「上次衰减是什么时候」，避免一天里跑十遍把记忆衰减得过快。
+CREATE TABLE maintenance_state (
+    key TEXT NOT NULL PRIMARY KEY,
+    value INTEGER NOT NULL
+);
+
+selectMaintenanceMark:
+SELECT value FROM maintenance_state WHERE key = ?;
+
+upsertMaintenanceMark:
+INSERT OR REPLACE INTO maintenance_state(key, value) VALUES (?, ?);
+
+insertMemory:
+INSERT OR REPLACE INTO memory_item(
+    id, layer, category, content, keywords, importance, emotional_valence,
+    created_at, last_accessed_at, access_count, ttl_at, status, session_id,
+    evidence_count, last_seen_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- 强化/合并/衰减都走这条：不碰 access_count 与 last_accessed_at，
+-- 那两个字段属于「她想起它的次数」，和「她多久没听到它了」是两回事。
+updateMemory:
+UPDATE memory_item SET
+    content = ?,
+    keywords = ?,
+    importance = ?,
+    emotional_valence = ?,
+    evidence_count = ?,
+    last_seen_at = ?,
+    ttl_at = ?,
+    status = ?,
+    layer = ?,
+    category = ?
+WHERE id = ?;
+
+updateMemoryLifecycle:
+UPDATE memory_item SET importance = ?, status = ? WHERE id = ?;
+
+allMemories:
+SELECT * FROM memory_item ORDER BY created_at DESC;
+
+activeMemories:
+SELECT * FROM memory_item
+WHERE status = 'ACTIVE'
+ORDER BY created_at DESC;
+
+-- 已淡出的旧记忆：定期清掉，避免本地库只增不减。
+fadedMemoriesBefore:
+SELECT * FROM memory_item
+WHERE status = 'FADED' AND last_seen_at < ?;
+
+memoriesByIds:
+SELECT * FROM memory_item WHERE id IN ?;
+
+-- 召回候选：摘要不参与。
+-- 摘要说的是「这一段聊了什么」，和工作记忆里的原文高度重复，
+-- 让它参与每轮召回只会把真正的小事挤出预算。
+candidateMemories:
+SELECT * FROM memory_item
+WHERE status = 'ACTIVE'
+  AND category != 'SUMMARY'
+  AND (ttl_at IS NULL OR ttl_at > ?)
+ORDER BY importance DESC, created_at DESC
+LIMIT ?;
+
+digestForSession:
+SELECT * FROM memory_item
+WHERE session_id = ? AND category = 'SUMMARY'
+ORDER BY created_at DESC
+LIMIT 1;
+
+touchMemory:
+UPDATE memory_item SET last_accessed_at = ?, access_count = access_count + 1 WHERE id = ?;
+
+deleteMemory:
+DELETE FROM memory_item WHERE id = ?;
+
+deleteMemories:
+DELETE FROM memory_item WHERE id IN ?;
+
+deleteAllMemories:
+DELETE FROM memory_item;

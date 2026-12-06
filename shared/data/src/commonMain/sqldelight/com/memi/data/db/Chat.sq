@@ -1,0 +1,86 @@
+CREATE TABLE chat_session (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    consolidated_until INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE chat_message (
+    id TEXT NOT NULL PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    blocks_json TEXT NOT NULL DEFAULT '',
+    turn_id TEXT NOT NULL DEFAULT '',
+    burst_index INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX chat_message_session_idx ON chat_message(session_id, created_at);
+CREATE INDEX chat_message_turn_idx ON chat_message(turn_id, burst_index);
+
+insertSession:
+INSERT OR REPLACE INTO chat_session(id, title, created_at, updated_at, consolidated_until)
+VALUES (?, ?, ?, ?, ?);
+
+sessions:
+SELECT * FROM chat_session ORDER BY updated_at DESC;
+
+latestSession:
+SELECT * FROM chat_session ORDER BY updated_at DESC LIMIT 1;
+
+updateSessionTimestamp:
+UPDATE chat_session SET updated_at = ? WHERE id = ?;
+
+updateSessionTitle:
+UPDATE chat_session SET title = ? WHERE id = ?;
+
+updateConsolidatedUntil:
+UPDATE chat_session SET consolidated_until = ? WHERE id = ?;
+
+insertMessage:
+INSERT OR REPLACE INTO chat_message(
+    id, session_id, role, content, created_at, status, blocks_json, turn_id, burst_index
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+messagesForSession:
+SELECT * FROM chat_message WHERE session_id = ? ORDER BY created_at ASC, id ASC;
+
+allMessages:
+SELECT * FROM chat_message ORDER BY created_at ASC, id ASC;
+
+messagesSince:
+SELECT * FROM chat_message WHERE created_at >= ? ORDER BY created_at ASC, id ASC;
+
+recentMessages:
+SELECT * FROM chat_message WHERE session_id = ? ORDER BY created_at DESC, id DESC LIMIT ?;
+
+pendingMessages:
+SELECT m.* FROM chat_message AS m
+INNER JOIN chat_session AS s ON s.id = m.session_id
+WHERE m.session_id = ? AND m.created_at > s.consolidated_until
+ORDER BY m.created_at ASC, m.id ASC;
+
+-- 巩固按「轮」计数：连发的一组分气泡共享 turn_id，只算一轮。
+pendingTurnCount:
+SELECT COUNT(DISTINCT m.turn_id) FROM chat_message AS m
+INNER JOIN chat_session AS s ON s.id = m.session_id
+WHERE m.session_id = ? AND m.created_at > s.consolidated_until;
+
+messagesByTurn:
+SELECT * FROM chat_message WHERE turn_id = ? ORDER BY burst_index ASC, created_at ASC;
+
+messageById:
+SELECT * FROM chat_message WHERE id = ?;
+
+firstSessionAt:
+SELECT created_at FROM chat_session ORDER BY created_at ASC LIMIT 1;
+
+deleteAllMessages:
+DELETE FROM chat_message;
+
+deleteAllSessions:
+DELETE FROM chat_session;

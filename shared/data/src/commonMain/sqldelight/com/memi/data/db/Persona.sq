@@ -1,0 +1,55 @@
+CREATE TABLE persona_core (
+    id TEXT NOT NULL PRIMARY KEY,
+    payload TEXT NOT NULL,
+    version INTEGER NOT NULL
+);
+
+CREATE TABLE persona_state (
+    id TEXT NOT NULL PRIMARY KEY,
+    payload TEXT NOT NULL
+);
+
+-- 人格的慢变量层：出厂人格不动，她自己慢慢挪的那一点点放这里。
+CREATE TABLE persona_growth (
+    id TEXT NOT NULL PRIMARY KEY,
+    payload TEXT NOT NULL,
+    version INTEGER NOT NULL
+);
+
+-- 每次长大留一档，页面能讲清「她这阵子哪里不一样了」，也留了回退的余地。
+CREATE TABLE persona_growth_history (
+    version INTEGER NOT NULL PRIMARY KEY,
+    payload TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+selectCore:
+SELECT * FROM persona_core WHERE id = ?;
+
+upsertCore:
+INSERT OR REPLACE INTO persona_core(id, payload, version) VALUES (?, ?, ?);
+
+selectState:
+SELECT * FROM persona_state WHERE id = ?;
+
+upsertState:
+INSERT OR REPLACE INTO persona_state(id, payload) VALUES (?, ?);
+
+selectGrowth:
+SELECT * FROM persona_growth WHERE id = ?;
+
+upsertGrowth:
+INSERT OR REPLACE INTO persona_growth(id, payload, version) VALUES (?, ?, ?);
+
+insertGrowthHistory:
+INSERT OR REPLACE INTO persona_growth_history(version, payload, reason, created_at) VALUES (?, ?, ?, ?);
+
+growthHistory:
+SELECT * FROM persona_growth_history ORDER BY version DESC LIMIT ?;
+
+clearGrowth:
+DELETE FROM persona_growth;
+
+clearGrowthHistory:
+DELETE FROM persona_growth_history;

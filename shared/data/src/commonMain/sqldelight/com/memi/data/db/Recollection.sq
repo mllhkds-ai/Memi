@@ -1,0 +1,27 @@
+CREATE TABLE recollection (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    highlights TEXT NOT NULL,
+    period_start INTEGER NOT NULL,
+    period_end INTEGER NOT NULL,
+    message_count INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX recollection_period_idx ON recollection(period_end DESC);
+
+insertRecollection:
+INSERT OR REPLACE INTO recollection(
+    id, title, summary, highlights, period_start, period_end, message_count, created_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+allRecollections:
+SELECT * FROM recollection ORDER BY period_end DESC, created_at DESC;
+
+latestPeriodEnd:
+SELECT MAX(period_end) FROM recollection;
+
+deleteAllRecollections:
+DELETE FROM recollection;

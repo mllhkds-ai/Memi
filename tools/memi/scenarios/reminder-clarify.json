@@ -1,0 +1,61 @@
+{
+  "name": "reminder-clarified-lands-at-13",
+  "steps": [
+    {
+      "type": "command",
+      "command": "time.set",
+      "args": { "at": "2026-12-06T12:38:00+08:00" }
+    },
+    {
+      "type": "command",
+      "command": "model.mock",
+      "args": {
+        "enabled": true,
+        "strict": false,
+        "queues": {
+          "chat": [
+            { "chunks": ["好，下午一点，我盯着时间。"], "chunkDelayMs": 0 }
+          ]
+        }
+      }
+    },
+    {
+      "type": "command",
+      "command": "chat.send",
+      "args": { "text": "等下一点提醒我喝牛奶" },
+      "followJob": true,
+      "timeout": 60
+    },
+    {
+      "type": "command",
+      "command": "chat.send",
+      "args": { "text": "今天下午一点" },
+      "followJob": true,
+      "timeout": 120
+    }
+  ],
+  "assertions": [
+    {
+      "type": "sql",
+      "sql": "select count(*) as n from timer_alarm",
+      "equals": [{ "n": 1 }]
+    },
+    {
+      "type": "sql",
+      "sql": "select trigger_at, label from timer_alarm order by created_at desc limit 1",
+      "equals": [{ "trigger_at": 1796533200000, "label": "喝牛奶" }]
+    },
+    {
+      "type": "command",
+      "command": "cards.list",
+      "path": "cards.0.payload.timeText",
+      "equals": "今天 13:00"
+    },
+    {
+      "type": "command",
+      "command": "cards.list",
+      "path": "cards.0.payload.state",
+      "equals": "SUCCESS"
+    }
+  ]
+}

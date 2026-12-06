@@ -1,0 +1,63 @@
+-- 从 v1 升级：补齐后续版本新增的表。
+-- 已存在时为空操作，避免旧安装升级后缺表崩溃。
+CREATE TABLE IF NOT EXISTS intention_profile (
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    contexts TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    evidence_count INTEGER NOT NULL,
+    first_seen_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    last_verified_at INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    source_session_id TEXT,
+    superseded_by TEXT
+);
+
+CREATE INDEX IF NOT EXISTS intention_status_idx ON intention_profile(status, confidence);
+
+CREATE TABLE IF NOT EXISTS proactive_suggestion (
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    level TEXT NOT NULL,
+    status TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    trigger_at INTEGER NOT NULL,
+    event_start_at INTEGER,
+    related_id TEXT,
+    dedupe_key TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS proactive_status_idx ON proactive_suggestion(status, trigger_at);
+
+CREATE TABLE IF NOT EXISTS goal (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    source TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    due_at INTEGER,
+    completed_at INTEGER,
+    note TEXT,
+    session_id TEXT,
+    original_text TEXT
+);
+
+CREATE INDEX IF NOT EXISTS goal_status_due_idx ON goal(status, due_at);
+
+CREATE TABLE IF NOT EXISTS recollection (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    highlights TEXT NOT NULL,
+    period_start INTEGER NOT NULL,
+    period_end INTEGER NOT NULL,
+    message_count INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS recollection_period_idx ON recollection(period_end DESC);
