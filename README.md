@@ -2,7 +2,7 @@
 
 Memi 是一个住在 Android 手机里的陪伴型 Agent。她不是通用助手：有人格、有长期记忆，会记住你说过的小事，也能替你盯着时间。
 
-> 当前版本：0.3.0（versionCode 4）  
+> 当前版本：0.3.1（versionCode 5）  
 > Android：minSdk 26 / targetSdk 37  
 > 技术栈：Kotlin Multiplatform + Jetpack Compose  
 > 许可：Apache License 2.0
@@ -53,6 +53,7 @@ features/
   debug/             调试页
   debugbridge/       仅 debug 包可用的回环调试桥
 tools/memi/          桌面端 Python 调试 CLI
+tools/persona-loop/  人设调优：真机取样 → 盲审 → 出分
 ```
 
 ## 构建
@@ -91,7 +92,7 @@ Release 构建需要 `keystore.properties`（签名信息不入库）：
 ./scripts/package-release.sh
 ```
 
-产物在 `dist/`：`Memi-v0.3.0.apk` 和对应的 `.sha256`。`dist/` 不进版本库，APK 作为 GitHub Release 附件发布。
+产物在 `dist/`：`Memi-v0.3.1.apk` 和对应的 `.sha256`。`dist/` 不进版本库，APK 作为 GitHub Release 附件发布。
 
 ## 测试
 

@@ -970,6 +970,14 @@ private fun LocalDataCard(
 
 @Composable
 private fun AboutCard(hasCrash: Boolean, onOpenDebug: () -> Unit) {
+    // 版本号只从安装包读，不在代码里写死：改 versionName 就够，不会再出现
+    // 「关于页停在上一版」这种事。读不到时给个占位，不崩也不显示 0.0。
+    val context = LocalContext.current
+    val versionName = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "—"
+    }
     var taps by remember { mutableIntStateOf(0) }
     // 这是隐藏手势，不是按钮：不要水波纹，否则每点一次都像在暗示"再点我"。
     val interactionSource = remember { MutableInteractionSource() }
@@ -1005,7 +1013,7 @@ private fun AboutCard(hasCrash: Boolean, onOpenDebug: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "版本 0.3.0 · Apache 2.0 开源\n" +
+            text = "版本 $versionName · Apache 2.0 开源\n" +
                 "Agent、记忆与人格运行在端侧；sqlite-vec 负责向量召回，日历与计时器走端侧工具。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
