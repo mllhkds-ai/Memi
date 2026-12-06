@@ -823,6 +823,9 @@ class ChatViewModel(
             _uiState.update { it.copy(error = "还没有录音权限，去设置里允许后再试") }
             return
         }
+        // 半双工：按住说话先停掉 TTS。否则外放的声音会被麦克风原样录进去，
+        // 转写出来就是她自己在念刚才那段回复。
+        stopSpeaking()
         try {
             recorder.start()
             voiceStartedAt = System.currentTimeMillis()
@@ -999,6 +1002,14 @@ class ChatViewModel(
      * 静默失败比每轮弹一次错误更合适。
      */
     private fun playSpeech(message: ChatMessage, isAutoPlay: Boolean) {
+        // 录音/识别期间不要自动播报：同一路外放会被麦克风录进去。
+        // 手动点朗读时给一句提示，避免用户以为按钮坏了。
+        if (_uiState.value.isRecording || _uiState.value.isTranscribing) {
+            if (!isAutoPlay) {
+                _uiState.update { it.copy(error = "正在录音或识别，先松开再说") }
+            }
+            return
+        }
         // 贴纸、卡片、纯图片没有可读文本，直接跳过，不报错。
         if (!MessageProjection.isSpeakable(message)) return
         val player = audioPlayer
