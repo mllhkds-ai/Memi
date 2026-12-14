@@ -32,7 +32,7 @@ class ProactiveScanReceiver : BroadcastReceiver() {
                 val petName = runCatching { personaRepository?.core()?.name }
                     .getOrNull()
                     ?.takeIf { it.isNotBlank() }
-                    ?: "米米"
+                    ?: com.memi.domain.model.PersonaDraft.DEFAULT_NAME
                 val now = runCatching { koin.get<TimeProvider>().nowMillis() }
                     .getOrDefault(System.currentTimeMillis())
                 val visible = repository.pending()

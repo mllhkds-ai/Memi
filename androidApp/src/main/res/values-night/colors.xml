@@ -3,4 +3,10 @@
     <color name="memi_cream">#191512</color>
     <color name="memi_coral">#F09A82</color>
     <color name="ic_launcher_background">#191512</color>
+    <color name="widget_background">#211B18</color>
+    <color name="widget_background_stroke">#3B2F2B</color>
+    <color name="widget_title_color">#F4EAE4</color>
+    <color name="widget_body_color">#CDBDB6</color>
+    <color name="widget_muted_color">#9A8982</color>
+    <color name="widget_accent_color">#F09A82</color>
 </resources>

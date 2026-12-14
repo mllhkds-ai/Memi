@@ -23,6 +23,11 @@ class DefaultFeatureToggleRepository(
         _toggles.value = _toggles.value.copy(observation = enabled)
     }
 
+    override suspend fun setHealthData(enabled: Boolean) {
+        keyValueStore.putString(KEY_HEALTH_DATA, enabled.toString())
+        _toggles.value = _toggles.value.copy(healthData = enabled)
+    }
+
     override suspend fun setNotificationDigest(enabled: Boolean) {
         keyValueStore.putString(KEY_NOTIFICATION_DIGEST, enabled.toString())
         _toggles.value = _toggles.value.copy(notificationDigest = enabled)
@@ -45,6 +50,8 @@ class DefaultFeatureToggleRepository(
                 ?.toBooleanStrictOrNull() ?: defaults.observation,
             notificationDigest = keyValueStore.getString(KEY_NOTIFICATION_DIGEST)
                 ?.toBooleanStrictOrNull() ?: defaults.notificationDigest,
+            healthData = keyValueStore.getString(KEY_HEALTH_DATA)
+                ?.toBooleanStrictOrNull() ?: defaults.healthData,
             autoDigest = keyValueStore.getString(KEY_AUTO_DIGEST)
                 ?.toBooleanStrictOrNull() ?: defaults.autoDigest,
             weeklyReview = keyValueStore.getString(KEY_WEEKLY_REVIEW)
@@ -54,6 +61,7 @@ class DefaultFeatureToggleRepository(
 
     private companion object {
         const val KEY_OBSERVATION = "feature.observation"
+        const val KEY_HEALTH_DATA = "feature.health_data"
         const val KEY_NOTIFICATION_DIGEST = "feature.notification_digest"
         const val KEY_AUTO_DIGEST = "feature.auto_digest"
         const val KEY_WEEKLY_REVIEW = "feature.weekly_review"

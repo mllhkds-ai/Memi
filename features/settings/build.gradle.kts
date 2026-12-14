@@ -24,6 +24,7 @@ dependencies {
     implementation(project(":features:core-ui"))
     implementation(project(":features:backup"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.health.connect.client)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

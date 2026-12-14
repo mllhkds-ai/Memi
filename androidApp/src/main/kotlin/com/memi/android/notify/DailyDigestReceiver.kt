@@ -6,9 +6,11 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.memi.domain.feature.FeatureToggleRepository
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.notification.DigestScheduler
 import com.memi.domain.notification.NotificationDigestBuilder
 import com.memi.domain.notification.NotificationDigestSource
+import com.memi.domain.repository.PersonaRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,9 +39,13 @@ class DailyDigestReceiver : BroadcastReceiver() {
                     ?: return@launch
                 val digest = runCatching { source.today() }.getOrNull() ?: return@launch
                 if (digest.isEmpty) return@launch
+                val assistantName = runCatching {
+                    koin.get<PersonaRepository>().core().name
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: PersonaDraft.DEFAULT_NAME
                 DailyDigestNotifications.show(
                     context = appContext,
                     text = NotificationDigestBuilder.render(digest),
+                    petName = assistantName,
                 )
                 Log.i(TAG, "daily digest posted: ${digest.total} notifications")
             } catch (error: Throwable) {

@@ -1212,7 +1212,7 @@ private fun labelOf(label: String): String = when (label) {
 }
 
 private fun roleLabel(role: String): String = when (role.lowercase()) {
-    "assistant", "model" -> "她"
+    "assistant", "model" -> "助手"
     "system" -> "System"
     else -> "你"
 }

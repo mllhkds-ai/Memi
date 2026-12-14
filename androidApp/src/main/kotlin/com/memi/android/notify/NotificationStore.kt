@@ -22,40 +22,119 @@ class NotificationStore(context: Context) :
     private var inserts = 0
 
     override fun onCreate(db: SQLiteDatabase) {
+        createTable(db)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // v1 把通知更新/播放通知也当成新通知写进来，计数已经被污染；
+        // 这里直接重建，让升级后的统计从干净的数据开始。
+        if (oldVersion < 2) {
+            db.execSQL("DROP TABLE IF EXISTS notification")
+            createTable(db)
+        }
+    }
+
+    private fun createTable(db: SQLiteDatabase) {
         db.execSQL(
             """
             CREATE TABLE notification (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                notification_key TEXT,
                 package_name TEXT NOT NULL,
                 app_label TEXT NOT NULL,
                 category TEXT NOT NULL,
                 title TEXT,
                 posted_at INTEGER NOT NULL,
                 ongoing INTEGER NOT NULL DEFAULT 0,
-                clearable INTEGER NOT NULL DEFAULT 1
+                clearable INTEGER NOT NULL DEFAULT 1,
+                active INTEGER NOT NULL DEFAULT 1
             )
             """.trimIndent(),
         )
         db.execSQL("CREATE INDEX idx_notification_posted_at ON notification(posted_at)")
+        // 同一个系统通知 key 只允许有一条「还在」的记录；更新走 UPDATE，不会再加一行。
+        db.execSQL(
+            "CREATE UNIQUE INDEX idx_notification_active_key ON notification(notification_key) " +
+                "WHERE notification_key IS NOT NULL AND active = 1",
+        )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // v1 没有历史版本；以后升级在这里做迁移，不改主库。
-    }
-
+    /**
+     * 记录一条消息通知。
+     *
+     * 系统会在通知内容变化时再次回调 onNotificationPosted，系统通知 key 不变；
+     * 这里按 key 更新已有记录而不是再插一行，避免聊天升级/媒体播放等重复计数。
+     */
+    @Synchronized
     fun record(entry: NotificationEntry) {
+        val db = writableDatabase
+        val key = entry.key
+        val title = if (entry.category == NotificationCategory.OTP) null else entry.title
+        if (key != null) {
+            val updated = db.update(
+                "notification",
+                ContentValues().apply {
+                    put("category", entry.category.name)
+                    put("title", title)
+                    put("ongoing", if (entry.ongoing) 1 else 0)
+                    put("clearable", if (entry.clearable) 1 else 0)
+                },
+                "notification_key = ? AND active = 1",
+                arrayOf(key),
+            )
+            if (updated > 0) return
+        }
         val values = ContentValues().apply {
+            put("notification_key", key)
             put("package_name", entry.packageName)
             put("app_label", entry.appLabel)
             put("category", entry.category.name)
             // OTP 只留类别和计数，标题不落库。
-            put("title", if (entry.category == NotificationCategory.OTP) null else entry.title)
+            put("title", title)
             put("posted_at", entry.postedAt)
             put("ongoing", if (entry.ongoing) 1 else 0)
             put("clearable", if (entry.clearable) 1 else 0)
+            put("active", 1)
         }
-        writableDatabase.insert("notification", null, values)
+        db.insert("notification", null, values)
         if (++inserts % PRUNE_EVERY == 0) prune()
+    }
+
+    /** 用户划掉/点开通知后，同一个 key 之后再出现要算成新的一条。 */
+    @Synchronized
+    fun markRemoved(key: String) {
+        writableDatabase.update(
+            "notification",
+            ContentValues().apply { put("active", 0) },
+            "notification_key = ? AND active = 1",
+            arrayOf(key),
+        )
+    }
+
+    /**
+     * 服务重连时用当前仍在通知栏里的通知对账。
+     *
+     * 进程被杀期间被划掉的通知不会回调 onNotificationRemoved，不对账的话
+     * 同一个 key 之后重新出现会被误当成更新。
+     */
+    @Synchronized
+    fun reconcileActive(keys: Set<String>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("UPDATE notification SET active = 0 WHERE active = 1")
+            keys.forEach { key ->
+                db.execSQL(
+                    "UPDATE notification SET active = 1 WHERE id = (" +
+                        "SELECT id FROM notification WHERE notification_key = ? " +
+                        "ORDER BY posted_at DESC, id DESC LIMIT 1)",
+                    arrayOf(key),
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun entriesSince(since: Long): List<NotificationEntry> =
@@ -119,7 +198,7 @@ class NotificationStore(context: Context) :
 
     private companion object {
         const val DB_NAME = "memi_notifications.db"
-        const val VERSION = 1
+        const val VERSION = 2
         const val RETAIN_MS = 7L * 24 * 60 * 60 * 1000
         const val PRUNE_EVERY = 20
         const val MAX_ROWS = 3000

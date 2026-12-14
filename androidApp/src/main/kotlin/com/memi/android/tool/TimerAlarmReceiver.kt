@@ -23,7 +23,8 @@ class TimerAlarmReceiver : BroadcastReceiver() {
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 1)
         val label = intent.getStringExtra(EXTRA_LABEL)
         val minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
-        val petName = intent.getStringExtra(EXTRA_PET_NAME)?.takeIf { it.isNotBlank() } ?: "米米"
+        val petName = intent.getStringExtra(EXTRA_PET_NAME)?.takeIf { it.isNotBlank() }
+            ?: com.memi.domain.model.PersonaDraft.DEFAULT_NAME
         Log.i(TAG, "alarm fired, label=$label, minutes=$minutes, id=$notificationId")
         // 通知要立刻发出去，不能等协程调度——广播返回后再发就可能被系统掐掉。
         TimerNotifications.showTimer(

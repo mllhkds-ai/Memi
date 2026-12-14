@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.memi.domain.model.GrowthStage
 import com.memi.domain.model.Mood
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.model.PetAvatars
 import com.memi.domain.backup.LocalDataEvents
 import com.memi.domain.repository.ConversationRepository
@@ -18,7 +19,7 @@ import kotlinx.coroutines.launch
 
 /** 侧边栏顶部的"生命体征"：她此刻的样子，以及你们一起走了多久。 */
 data class MemiShellUiState(
-    val name: String = "米米",
+    val name: String = PersonaDraft.DEFAULT_NAME,
     val avatarId: String = PetAvatars.DEFAULT_ID,
     val avatarImagePath: String? = null,
     val mood: Mood = Mood.CALM,

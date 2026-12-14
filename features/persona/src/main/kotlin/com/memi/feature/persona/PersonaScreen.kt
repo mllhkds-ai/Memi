@@ -77,13 +77,14 @@ fun PersonaRoute(
 
 @Composable
 fun PersonaScreen(state: PersonaUiState, onOpenDrawer: (() -> Unit)? = null) {
+    val assistantName = state.persona.name
     // 头部固定，不随内容滚动：人格页也很长，导航必须一直可见。
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Column {
                 MemiHeader(
                     title = "人格",
-                    subtitle = "她一直是同一个她，只是会慢慢变",
+                    subtitle = "一直是${assistantName}，只是会慢慢变",
                     onOpenDrawer = onOpenDrawer,
                 )
                 HorizontalDivider(
@@ -178,7 +179,7 @@ private fun GrowthStageSection(state: PersonaUiState) {
 
 @Composable
 private fun BigFiveSection(state: PersonaUiState) {
-    SectionCard(title = "性格底色", subtitle = "她看世界的方式，从认识你那天就是这样") {
+    SectionCard(title = "性格底色", subtitle = "${state.persona.name}看世界的方式，从认识你那天就是这样") {
         PersonalityRadar(state.persona.bigFive)
     }
 }
@@ -194,26 +195,30 @@ private fun BigFiveSection(state: PersonaUiState) {
 @Composable
 private fun SheGrewSection(state: PersonaUiState) {
     val growth = state.growth
-    val timeline = growthTimeline(state)
+    val assistantName = state.persona.name
+    // 旧版本写进历史的记录还是「她……」，展示时统一换成当前昵称；新记录在生成时已带昵称。
+    val timeline = growthTimeline(state).map { trace ->
+        trace.copy(text = trace.text.replace("她", assistantName))
+    }
     val hasAnything = timeline.isNotEmpty() || growth.nickname != null
     SectionCard(
-        title = "她最近的样子",
+        title = "${assistantName}最近的样子",
         subtitle = if (growth.promotions > 0) {
-            "这些不是设定，是你们处久了，她自己慢慢长出来的"
+            "这些不是设定，是你们处久了，${assistantName}自己慢慢长出来的"
         } else {
-            "她还和刚认识时一样。再处一段日子，这里会开始有变化"
+            "${assistantName}还和刚认识时一样。再处一段日子，这里会开始有变化"
         },
     ) {
         if (!hasAnything) {
             Text(
-                text = "不着急。她不会因为某一句话就变成另一个人。",
+                text = "不着急。${assistantName}不会因为某一句话就变成另一个人。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             return@SectionCard
         }
         growth.nickname?.takeIf { it.isNotBlank() }?.let { nickname ->
-            ValueLine(text = "她现在叫你「$nickname」", accent = MaterialTheme.colorScheme.primary)
+            ValueLine(text = "${assistantName}现在叫你「$nickname」", accent = MaterialTheme.colorScheme.primary)
         }
         timeline.forEach { entry ->
             Row(
@@ -263,14 +268,14 @@ private fun growthTimeline(state: PersonaUiState): List<GrowthTrace> {
 
 @Composable
 private fun PetTraitsSection(state: PersonaUiState) {
-    SectionCard(title = "小脾气", subtitle = "她刚来时的底子，这几样不会大变") {
+    SectionCard(title = "小脾气", subtitle = "${state.persona.name}刚来时的底子，这几样不会大变") {
         PetTraitBars(state.persona.petTraits)
     }
 }
 
 @Composable
 private fun VerbalStyleSection(state: PersonaUiState) {
-    SectionCard(title = "说话方式", subtitle = "底色在这里；聊久了会松动的那一点点，写在上面「她最近的样子」里") {
+    SectionCard(title = "说话方式", subtitle = "底色在这里；聊久了会松动的那一点点，写在上面「${state.persona.name}最近的样子」里") {
         VerbalStyleBlock(
             style = state.persona.verbalStyle,
             delivery = state.persona.speechDelivery(),
@@ -287,7 +292,7 @@ private fun ValuesSection(state: PersonaUiState) {
 
 @Composable
 private fun IdentitySection(state: PersonaUiState) {
-    SectionCard(title = "她不会变的地方", subtitle = "名字、来历、她是谁——这些不会被任何整理改写") {
+    SectionCard(title = "${state.persona.name}不会变的地方", subtitle = "名字、来历、${state.persona.name}是谁——这些不会被任何整理改写") {
         state.persona.identityAnchors.forEach { anchor ->
             ValueLine(text = anchor, accent = MaterialTheme.colorScheme.primary)
         }
@@ -296,7 +301,7 @@ private fun IdentitySection(state: PersonaUiState) {
 
 @Composable
 private fun BoundarySection(state: PersonaUiState) {
-    SectionCard(title = "她的底线", subtitle = "比语气更重要：这些是硬规矩") {
+    SectionCard(title = "${state.persona.name}的底线", subtitle = "比语气更重要：这些是硬规矩") {
         state.persona.boundaries.forEach { boundary ->
             Row(
                 modifier = Modifier

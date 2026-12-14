@@ -8,6 +8,7 @@ import com.memi.domain.model.MemoryCategory
 import com.memi.domain.model.MemoryItem
 import com.memi.domain.model.MemoryLayer
 import com.memi.domain.model.MessageRole
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.model.Recollection
 import com.memi.domain.model.TimeProvider
 import com.memi.domain.model.userFacingContent
@@ -51,7 +52,7 @@ class RecollectionWriter(
         val personaName = runCatching { personaRepository?.core()?.name }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
-            ?: "米米"
+            ?: PersonaDraft.DEFAULT_NAME
         val transcript = messages.takeLast(MAX_MESSAGES).joinToString("\n") { message ->
             val speaker = if (message.role == MessageRole.USER) "用户" else personaName
             "$speaker：${message.content}"

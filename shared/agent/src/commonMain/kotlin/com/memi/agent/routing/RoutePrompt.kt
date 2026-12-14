@@ -3,6 +3,7 @@ package com.memi.agent.routing
 import com.memi.domain.model.LlmMessage
 import com.memi.domain.model.LlmPrompt
 import com.memi.domain.model.MessageRole
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.skill.SkillManifest
 import kotlin.time.Instant
 import kotlinx.datetime.number
@@ -22,6 +23,8 @@ object RoutePrompt {
         skills: List<SkillManifest>,
         /** 这一轮允许选择的工具。关掉的技能对应的工具直接不出现在菜单里。 */
         allowedTools: Set<RoutedTool> = RoutedTool.entries.toSet(),
+        /** 助手昵称，只用于标注历史里的助手发言。 */
+        assistantName: String = PersonaDraft.DEFAULT_NAME,
     ): LlmPrompt {
         val system = buildString {
             appendLine("你是输入语义分类器。只输出一个 JSON 对象，不要解释，不要 Markdown 代码块。")
@@ -70,7 +73,7 @@ object RoutePrompt {
             if (context.isNotEmpty()) {
                 appendLine("最近两轮：")
                 context.forEach { (role, content) ->
-                    val speaker = if (role == MessageRole.ASSISTANT) "米米" else "对方"
+                    val speaker = if (role == MessageRole.ASSISTANT) assistantName else "对方"
                     appendLine("- $speaker：${content.take(80)}")
                 }
             }

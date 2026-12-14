@@ -323,6 +323,7 @@ class DefaultAgentFacade(
                                     recent = working.snapshot().map { it.role to it.content },
                                     nowMillis = now,
                                     enabledSkillIds = enabledSkillIds,
+                                    assistantName = persona.name,
                                 )
                             }.getOrNull()
                         }

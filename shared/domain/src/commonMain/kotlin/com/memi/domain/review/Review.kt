@@ -1,5 +1,6 @@
 package com.memi.domain.review
 
+import com.memi.domain.health.HealthPeriodSummary
 import com.memi.domain.insight.UsageSnapshot
 import com.memi.domain.notification.NotificationDigest
 import kotlinx.serialization.Serializable
@@ -24,6 +25,7 @@ data class ReviewMaterial(
     val topMemory: String?,
     val usage: UsageSnapshot? = null,
     val notifications: NotificationDigest? = null,
+    val health: HealthPeriodSummary? = null,
 )
 
 @Serializable

@@ -10,6 +10,7 @@ import com.memi.domain.diagnostics.Diagnostics
 import com.memi.domain.model.DefaultPersona
 import com.memi.domain.model.DynamicState
 import com.memi.domain.model.PersonaCore
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.repository.AgentAuditRepository
 import com.memi.domain.repository.ConversationRepository
 import com.memi.domain.repository.GoalRepository
@@ -75,7 +76,7 @@ class AndroidUserDataBackupGateway(
                 formatVersion = BackupManifest.CURRENT_FORMAT_VERSION,
                 appVersion = appVersion,
                 exportedAt = now,
-                personaName = snapshot.personaCore.name.ifBlank { "米米" },
+                personaName = snapshot.personaCore.name.ifBlank { PersonaDraft.DEFAULT_NAME },
                 intimacy = snapshot.personaState.intimacy,
                 counts = BackupPayloadCodec.buildCounts(payload, media.size),
             )

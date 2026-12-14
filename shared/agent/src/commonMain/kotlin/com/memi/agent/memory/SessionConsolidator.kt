@@ -13,6 +13,7 @@ import com.memi.domain.model.MemoryLayer
 import com.memi.domain.model.MemoryStatus
 import com.memi.domain.model.MessageProjection
 import com.memi.domain.model.MessageRole
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.model.TimeProvider
 import com.memi.domain.repository.ConversationRepository
 import com.memi.domain.repository.MemoryRepository
@@ -59,7 +60,7 @@ class SessionConsolidator(
         val personaName = runCatching { personaRepository?.core()?.name }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
-            ?: "米米"
+            ?: PersonaDraft.DEFAULT_NAME
         val transcript = pending.mapNotNull { message ->
             val text = MessageProjection.transcript(message)
             if (text.isBlank()) return@mapNotNull null

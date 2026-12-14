@@ -4,6 +4,7 @@ import com.memi.agent.perception.Intent
 import com.memi.agent.skill.BuiltInSkills
 import com.memi.domain.model.LanguageModel
 import com.memi.domain.model.MessageRole
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.skill.SkillManifest
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -27,14 +28,21 @@ class SemanticRouter(
         recent: List<Pair<MessageRole, String>>,
         nowMillis: Long,
         enabledSkillIds: Set<String>? = null,
+        assistantName: String = PersonaDraft.DEFAULT_NAME,
     ): RouteDecision? {
         if (text.isBlank() || !languageModel.isConfigured) return null
         val catalog = routableSkills(enabledSkillIds)
         if (catalog.isEmpty()) return null
         val allowedTools = RoutedToolPolicy.allowedTools(enabledSkillIds)
 
-        val prompt = RoutePrompt.build(text, recent, nowMillis, catalog, allowedTools)
-            .copy(label = "route")
+        val prompt = RoutePrompt.build(
+            text = text,
+            recent = recent,
+            nowMillis = nowMillis,
+            skills = catalog,
+            allowedTools = allowedTools,
+            assistantName = assistantName,
+        ).copy(label = "route")
         val raw = withTimeoutOrNull(timeoutMillis) {
             runCatching { languageModel.complete(prompt, temperature = 0f) }.getOrNull()
         } ?: return null

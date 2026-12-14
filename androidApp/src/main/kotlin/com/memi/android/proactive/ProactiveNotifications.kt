@@ -27,7 +27,11 @@ object ProactiveNotifications {
         manager.createNotificationChannel(channel)
     }
 
-    fun show(context: Context, suggestion: ProactiveSuggestion, petName: String = "米米") {
+    fun show(
+        context: Context,
+        suggestion: ProactiveSuggestion,
+        petName: String = com.memi.domain.model.PersonaDraft.DEFAULT_NAME,
+    ) {
         ensureChannel(context)
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return

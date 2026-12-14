@@ -79,7 +79,7 @@ private data class PermissionSnapshot(
 }
 
 @Composable
-internal fun OnboardingPermissionStep() {
+internal fun OnboardingPermissionStep(assistantName: String) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var snapshot by remember { mutableStateOf(readPermissionSnapshot(context)) }
@@ -151,7 +151,7 @@ internal fun OnboardingPermissionStep() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         OnboardingStepHeading(
             eyebrow = "第三步 · 打声招呼",
-            title = "把需要的能力交给她",
+            title = "把需要的能力交给${assistantName}",
             subtitle = "现在不授权也没关系，真正用到时还可以再来。所有权限都可以随时收回。",
         )
 
@@ -160,7 +160,7 @@ internal fun OnboardingPermissionStep() {
         PermissionGroupCard(
             icon = Icons.Rounded.NotificationsActive,
             title = "提醒",
-            subtitle = "计时器到点、她主动想起你时，需要它找到你。",
+            subtitle = "计时器到点、${assistantName}主动想起你时，需要它找到你。",
         ) {
             PermissionItem(
                 icon = Icons.Rounded.NotificationsActive,

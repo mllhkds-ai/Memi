@@ -8,6 +8,10 @@ import com.memi.domain.capability.CapabilityState
 import com.memi.domain.capability.CapabilityStatus
 import com.memi.domain.feature.FeatureToggleRepository
 import com.memi.domain.feature.FeatureToggles
+import com.memi.domain.feature.LifeHintRepository
+import com.memi.domain.health.HealthAccess
+import com.memi.domain.health.HealthDataSource
+import com.memi.domain.health.HealthSnapshot
 import com.memi.domain.insight.LifeAnalysisSource
 import com.memi.domain.insight.LifeObservation
 import com.memi.domain.insight.ObservationEngine
@@ -35,6 +39,9 @@ data class LifeUiState(
     val notificationDigestLoading: Boolean = false,
     val observationText: String? = null,
     val observationLoading: Boolean = false,
+    val healthAccess: HealthAccess? = null,
+    val healthSnapshot: HealthSnapshot? = null,
+    val healthLoading: Boolean = false,
     val periodicReviewText: String? = null,
     val periodicReviewLoading: Boolean = false,
     val monthlyReview: Boolean = false,
@@ -42,6 +49,7 @@ data class LifeUiState(
     val analysisText: String? = null,
     val analysisLoading: Boolean = false,
     val firstLoadFinished: Boolean = false,
+    val dismissedHintSignature: String? = null,
 ) {
     /** 首帧还没拿到开关/权限时，先别按默认值渲染"未打开"。 */
     val initializing: Boolean
@@ -51,9 +59,12 @@ data class LifeUiState(
         get() = toggles.notificationDigest && notificationAccess
     val observationReady: Boolean
         get() = toggles.observation && usageAccess
+    val healthReady: Boolean
+        get() = toggles.healthData && healthAccess == HealthAccess.GRANTED
 
     val hasContent: Boolean
-        get() = notificationDigestText != null || observationText != null || periodicReviewText != null
+        get() = notificationDigestText != null || observationText != null ||
+            healthSnapshot != null || periodicReviewText != null
 }
 
 /**
@@ -67,8 +78,10 @@ class LifeViewModel(
     private val capabilityGateway: CapabilityGateway? = null,
     private val notificationDigestSource: NotificationDigestSource? = null,
     private val usageStatsSource: UsageStatsSource? = null,
+    private val healthDataSource: HealthDataSource? = null,
     private val reviewRepository: ReviewRepository? = null,
     private val analysisSource: LifeAnalysisSource? = null,
+    private val lifeHintRepository: LifeHintRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LifeUiState())
@@ -87,7 +100,30 @@ class LifeViewModel(
                 loadAll()
             }
         }
+        viewModelScope.launch {
+            lifeHintRepository?.dismissedSignature?.collect { signature ->
+                _uiState.update { it.copy(dismissedHintSignature = signature) }
+            }
+        }
         onResume()
+    }
+
+    /** 关掉顶部「还有几件事没准备好」提示；同一组提示下次进来也不再出现。 */
+    fun dismissMissingHints(signature: String) {
+        if (signature.isBlank()) return
+        _uiState.update { it.copy(dismissedHintSignature = signature) }
+        viewModelScope.launch {
+            runCatching { lifeHintRepository?.dismiss(signature) }
+        }
+    }
+
+    fun clearDismissedHints() {
+        if (_uiState.value.dismissedHintSignature != null) {
+            _uiState.update { it.copy(dismissedHintSignature = null) }
+        }
+        viewModelScope.launch {
+            runCatching { lifeHintRepository?.clear() }
+        }
     }
 
     fun onResume() {
@@ -117,8 +153,9 @@ class LifeViewModel(
             val observations = lastObservations.ifEmpty {
                 ObservationEngine.observe(usage, digest)
             }
+            val health = _uiState.value.healthSnapshot?.takeIf { it.available }
             val text = withTimeoutOrNull(ANALYSIS_TIMEOUT_MS) {
-                runCatching { source.analyze(usage, digest, observations) }.getOrNull()
+                runCatching { source.analyze(usage, digest, observations, health) }.getOrNull()
             }
             _uiState.update {
                 it.copy(
@@ -148,10 +185,46 @@ class LifeViewModel(
     private suspend fun loadAll() {
         // 开关/权限还没就绪时先不查，等 onResume 拿到状态后再统一查一次。
         if (!_uiState.value.loaded || !_uiState.value.accessChecked) return
+        refreshHealthAccessInternal()
         loadNotificationDigestInternal()
         loadObservationInternal()
+        loadHealthInternal()
         loadReviewInternal()
         _uiState.update { it.copy(firstLoadFinished = true) }
+    }
+
+    private suspend fun refreshHealthAccessInternal() {
+        if (!_uiState.value.toggles.healthData) {
+            _uiState.update { it.copy(healthAccess = null) }
+            return
+        }
+        val access = healthDataSource?.let { source ->
+            runCatching { source.access() }.getOrNull()
+        } ?: HealthAccess.PROVIDER_UNAVAILABLE
+        _uiState.update { it.copy(healthAccess = access) }
+    }
+
+    private suspend fun loadHealthInternal() {
+        val state = _uiState.value
+        if (!state.toggles.healthData) {
+            _uiState.update { it.copy(healthSnapshot = null, healthLoading = false) }
+            return
+        }
+        val source = healthDataSource
+        if (source == null || state.healthAccess != HealthAccess.GRANTED) {
+            _uiState.update { it.copy(healthSnapshot = null, healthLoading = false) }
+            return
+        }
+        if (state.healthLoading) return
+        _uiState.update { it.copy(healthLoading = true) }
+        val snapshot = runCatching { source.snapshot() }.getOrNull()
+        _uiState.update {
+            // 读取期间用户可能已经把开关关掉了，别把旧结果再放回去。
+            it.copy(
+                healthLoading = false,
+                healthSnapshot = if (it.toggles.healthData) snapshot else null,
+            )
+        }
     }
 
     private suspend fun loadNotificationDigestInternal() {

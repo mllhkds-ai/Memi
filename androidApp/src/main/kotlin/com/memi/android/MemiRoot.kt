@@ -48,6 +48,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +76,8 @@ import com.memi.domain.diagnostics.Diagnostics
 import com.memi.ui.components.MemiAvatar
 import com.memi.ui.components.TagPill
 import com.memi.ui.motion.MemiMotion
+import com.memi.ui.navigation.AppNavigationBus
+import com.memi.ui.theme.LocalAssistantName
 import com.memi.ui.theme.MemiDimens
 import com.memi.ui.theme.MemiTint
 import kotlinx.coroutines.launch
@@ -87,17 +90,18 @@ private data class DrawerDestination(
     val icon: ImageVector,
 )
 
-private val destinations = listOf(
-    DrawerDestination("chat", "对话", "继续和她说说话", Icons.Rounded.ChatBubble),
-    DrawerDestination("memory", "记忆", "她懂的你，和一起走过的日子", Icons.Rounded.AutoAwesome),
-    DrawerDestination("life", "生活", "她替你留意的日常", Icons.Rounded.Insights),
-    DrawerDestination("persona", "人格", "她慢慢长成的样子", Icons.Rounded.Pets),
+private fun destinationsFor(assistantName: String) = listOf(
+    DrawerDestination("chat", "对话", "继续和${assistantName}说说话", Icons.Rounded.ChatBubble),
+    DrawerDestination("memory", "记忆", "${assistantName}懂的你，和一起走过的日子", Icons.Rounded.AutoAwesome),
+    DrawerDestination("life", "生活", "${assistantName}替你留意的日常", Icons.Rounded.Insights),
+    DrawerDestination("persona", "人格", "${assistantName}慢慢长成的样子", Icons.Rounded.Pets),
     DrawerDestination("settings", "设置", "模型接入与本地数据", Icons.Rounded.Tune),
 )
 
 @Composable
 fun MemiRoot(shellViewModel: MemiShellViewModel = koinViewModel()) {
     val shell by shellViewModel.uiState.collectAsStateWithLifecycle()
+    val navigationRequest by AppNavigationBus.request.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "chat"
@@ -128,6 +132,14 @@ fun MemiRoot(shellViewModel: MemiShellViewModel = koinViewModel()) {
             popUpTo("chat") { inclusive = false }
             launchSingleTop = true
         }
+    }
+
+    // 桌面小组件等外部入口的跳转请求：等引导完成后再消费，避免请求丢失。
+    LaunchedEffect(navigationRequest?.id, shell.onboardingCompleted) {
+        val request = navigationRequest ?: return@LaunchedEffect
+        if (!shell.onboardingCompleted) return@LaunchedEffect
+        navigateTo(request.page.route)
+        AppNavigationBus.consume(request.id)
     }
 
     // 抽屉打开时，返回键先关抽屉，而不是退出页面。
@@ -198,6 +210,7 @@ fun MemiRoot(shellViewModel: MemiShellViewModel = koinViewModel()) {
                 ) {
                     MemiNavHost(
                         navController = navController,
+                        assistantName = shell.name,
                         onOpenDrawer = null,
                         railVisible = true,
                         onNavigate = ::navigateTo,
@@ -229,6 +242,7 @@ fun MemiRoot(shellViewModel: MemiShellViewModel = koinViewModel()) {
                 ) {
                     MemiNavHost(
                         navController = navController,
+                        assistantName = shell.name,
                         onOpenDrawer = { scope.launch { drawerState.open() } },
                         railVisible = false,
                         onNavigate = ::navigateTo,
@@ -242,6 +256,7 @@ fun MemiRoot(shellViewModel: MemiShellViewModel = koinViewModel()) {
 @Composable
 private fun MemiNavHost(
     navController: NavHostController,
+    assistantName: String,
     onOpenDrawer: (() -> Unit)?,
     railVisible: Boolean,
     onNavigate: (String) -> Unit,
@@ -250,6 +265,7 @@ private fun MemiNavHost(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        CompositionLocalProvider(LocalAssistantName provides assistantName) {
         NavHost(
             navController = navController,
             startDestination = "chat",
@@ -309,7 +325,10 @@ private fun MemiNavHost(
                 MemoryRoute(onOpenDrawer = onOpenDrawer)
             }
             composable("life") {
-                LifeRoute(onOpenDrawer = onOpenDrawer)
+                LifeRoute(
+                    onOpenDrawer = onOpenDrawer,
+                    onOpenSettings = { onNavigate("settings") },
+                )
             }
             composable("persona") {
                 PersonaRoute(onOpenDrawer = onOpenDrawer)
@@ -326,6 +345,7 @@ private fun MemiNavHost(
             composable("debug") {
                 DebugRoute(onBack = { navController.popBackStack() })
             }
+        }
         }
     }
 }
@@ -370,7 +390,7 @@ private fun MemiNavRail(
             },
         ) {
             Spacer(Modifier.weight(1f))
-            destinations.forEach { destination ->
+            destinationsFor(state.name).forEach { destination ->
                 NavigationRailItem(
                     selected = currentRoute == destination.route,
                     onClick = { onNavigate(destination.route) },
@@ -475,7 +495,7 @@ private fun MemiDrawer(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             Spacer(Modifier.height(10.dp))
 
-            destinations.forEach { destination ->
+            destinationsFor(state.name).forEach { destination ->
                 NavigationDrawerItem(
                     label = {
                         Column {

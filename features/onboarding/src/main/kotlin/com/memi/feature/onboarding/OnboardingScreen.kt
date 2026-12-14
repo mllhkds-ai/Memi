@@ -216,8 +216,13 @@ fun OnboardingScreen(
                                     onResetTraits = onResetTraits,
                                 )
 
-                                OnboardingStep.FEATURES -> OnboardingFeatureStep(skills = state.skills)
-                                OnboardingStep.PERMISSIONS -> OnboardingPermissionStep()
+                                OnboardingStep.FEATURES -> OnboardingFeatureStep(
+                                    skills = state.skills,
+                                    assistantName = state.draft.normalizedName(),
+                                )
+                                OnboardingStep.PERMISSIONS -> OnboardingPermissionStep(
+                                    assistantName = state.draft.normalizedName(),
+                                )
                             }
                         }
                     }
@@ -447,9 +452,9 @@ private fun PetSetupStep(
     Column(verticalArrangement = Arrangement.spacedBy(MemiDimens.SectionGap)) {
         OnboardingRestoreCard()
         OnboardingStepHeading(
-            eyebrow = "第一步 · 认识她",
-            title = "先给她一个名字",
-            subtitle = "昵称、头像和初始性格决定了你第一眼看到的她；剩下的，交给相处。",
+            eyebrow = "第一步 · 起个名字",
+            title = "先起一个名字",
+            subtitle = "昵称、头像和初始性格决定了你第一眼看到的样子；剩下的，交给相处。",
         )
         PetPreviewCard(draft = state.draft)
         NameCard(
@@ -465,6 +470,7 @@ private fun PetSetupStep(
         PersonalityCard(
             selectedId = state.draft.presetId,
             onPresetSelect = onPresetSelect,
+            assistantName = state.draft.name.trim().takeIf { it.isNotEmpty() },
         )
         TraitsCard(
             draft = state.draft,
@@ -553,7 +559,7 @@ private fun NameCard(
 ) {
     MemiCard {
         SectionTitle(
-            text = "她的昵称",
+            text = "昵称",
             subtitle = "最多 12 个字。对话、记忆和提醒里都会用这个名字。",
         )
         Spacer(Modifier.height(10.dp))
@@ -563,7 +569,7 @@ private fun NameCard(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             isError = state.nameError != null,
-            placeholder = { Text("比如：米米、阿团、小满") },
+            placeholder = { Text("比如：阿团、小满、糯米") },
             shape = RoundedCornerShape(MemiDimens.ControlRadius),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             supportingText = {
@@ -805,11 +811,16 @@ private fun AvatarTile(
 private fun PersonalityCard(
     selectedId: String,
     onPresetSelect: (String) -> Unit,
+    assistantName: String?,
 ) {
     MemiCard {
         SectionTitle(
             text = "初始性格",
-            subtitle = "先选一个底色；长期相处后，她会慢慢长成自己的样子。",
+            subtitle = if (assistantName != null) {
+                "先选一个底色；长期相处后，${assistantName}会慢慢长成自己的样子。"
+            } else {
+                "先选一个底色；长期相处后，会慢慢长成自己的样子。"
+            },
         )
         Spacer(Modifier.height(10.dp))
         PersonaPresets.all.forEachIndexed { index, preset ->
@@ -871,11 +882,16 @@ private fun TraitsCard(
     onTraitChange: (PetTrait, Float) -> Unit,
     onResetTraits: () -> Unit,
 ) {
+    val assistantName = draft.name.trim().takeIf { it.isNotEmpty() }
     MemiCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(
-                text = "她的小脾气",
-                subtitle = "会直接影响她的说话方式",
+                text = if (assistantName != null) "${assistantName}的小脾气" else "小脾气",
+                subtitle = if (assistantName != null) {
+                    "会直接影响${assistantName}的说话方式"
+                } else {
+                    "会直接影响说话方式"
+                },
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onResetTraits) {

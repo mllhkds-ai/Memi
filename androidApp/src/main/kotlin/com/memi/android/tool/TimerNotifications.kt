@@ -33,7 +33,7 @@ object TimerNotifications {
         notificationId: Int,
         label: String?,
         minutes: Int,
-        petName: String = "米米",
+        petName: String = com.memi.domain.model.PersonaDraft.DEFAULT_NAME,
     ) {
         ensureChannel(context)
         val manager = NotificationManagerCompat.from(context)

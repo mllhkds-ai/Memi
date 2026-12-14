@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 data class FeatureToggles(
     val observation: Boolean = false,
     val notificationDigest: Boolean = false,
+    /** 运动与健康：只读 Health Connect 的汇总，默认关。 */
+    val healthData: Boolean = false,
     /** 通知摘要打开后，是否每晚 22:00 自动发一条；默认开，用户可以单独关。 */
     val autoDigest: Boolean = true,
     val weeklyReview: Boolean = true,
@@ -21,6 +23,8 @@ interface FeatureToggleRepository {
     val toggles: StateFlow<FeatureToggles>
 
     suspend fun setObservation(enabled: Boolean)
+
+    suspend fun setHealthData(enabled: Boolean)
 
     suspend fun setNotificationDigest(enabled: Boolean)
 

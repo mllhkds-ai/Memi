@@ -2,6 +2,7 @@ package com.memi.agent.memory
 
 import com.memi.domain.model.MemoryCategory
 import com.memi.domain.model.MemoryLayer
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.text.TextSignals
 
 /**
@@ -60,7 +61,7 @@ class MemoryCandidateExtractor {
         ) { m, personaName -> "用户和${personaName}约定${m.groupValues[1].trim()}" },
     )
 
-    fun extract(text: String, personaName: String = "米米"): List<ExtractedMemory> {
+    fun extract(text: String, personaName: String = PersonaDraft.DEFAULT_NAME): List<ExtractedMemory> {
         if (text.isBlank()) return emptyList()
         val results = LinkedHashMap<String, ExtractedMemory>()
         for (rule in rules) {

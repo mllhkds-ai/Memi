@@ -13,6 +13,7 @@ import com.memi.domain.feature.FeatureToggleRepository
 import com.memi.domain.feature.FeatureToggles
 import com.memi.domain.model.LanguageModel
 import com.memi.domain.model.ModelCatalog
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.notification.DigestScheduler
 import com.memi.domain.review.ReviewScheduler
 import com.memi.domain.skill.SkillManifest
@@ -40,7 +41,7 @@ data class SkillToggle(
 
 data class SettingsUiState(
     val loaded: Boolean = false,
-    val personaName: String = "米米",
+    val personaName: String = PersonaDraft.DEFAULT_NAME,
     val providerId: String = ModelCatalog.CUSTOM_PROVIDER_ID,
     val baseUrl: String = "",
     val model: String = "",
@@ -247,6 +248,12 @@ class SettingsViewModel(
         viewModelScope.launch {
             featureToggleRepository?.setObservation(enabled)
             skillSettingsRepository.setSkillEnabled(SKILL_OBSERVATION, enabled)
+        }
+    }
+
+    fun setHealthData(enabled: Boolean) {
+        viewModelScope.launch {
+            featureToggleRepository?.setHealthData(enabled)
         }
     }
 

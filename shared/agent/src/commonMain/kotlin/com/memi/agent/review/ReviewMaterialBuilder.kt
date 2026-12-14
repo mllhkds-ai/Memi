@@ -1,5 +1,6 @@
 package com.memi.agent.review
 
+import com.memi.domain.health.HealthDataSource
 import com.memi.domain.insight.UsageStatsSource
 import com.memi.domain.model.MemoryCategory
 import com.memi.domain.model.MemoryStatus
@@ -31,6 +32,7 @@ class ReviewMaterialBuilder(
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
     private val usageStatsSource: UsageStatsSource? = null,
     private val notificationDigestSource: NotificationDigestSource? = null,
+    private val healthDataSource: HealthDataSource? = null,
 ) {
 
     suspend fun build(
@@ -82,6 +84,11 @@ class ReviewMaterialBuilder(
         } else {
             null
         }
+        val health = if (includeLifeData) {
+            runCatching { healthDataSource?.periodSummary(days) }.getOrNull()
+        } else {
+            null
+        }
 
         return ReviewMaterial(
             period = period,
@@ -93,6 +100,7 @@ class ReviewMaterialBuilder(
             topMemory = topMemory,
             usage = usage,
             notifications = notifications,
+            health = health,
         )
     }
 }

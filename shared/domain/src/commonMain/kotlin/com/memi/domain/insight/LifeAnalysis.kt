@@ -1,5 +1,6 @@
 package com.memi.domain.insight
 
+import com.memi.domain.health.HealthSnapshot
 import com.memi.domain.notification.NotificationDigest
 
 /**
@@ -14,5 +15,6 @@ interface LifeAnalysisSource {
         usage: UsageSnapshot?,
         digest: NotificationDigest?,
         observations: List<LifeObservation>,
+        health: HealthSnapshot? = null,
     ): String?
 }

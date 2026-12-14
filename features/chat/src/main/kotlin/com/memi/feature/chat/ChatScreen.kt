@@ -277,6 +277,14 @@ fun ChatScreen(
     var viewer by remember { mutableStateOf<ViewerTarget?>(null) }
     // 「事件」浮层：聊天里的回执卡按"要不要你动手"重排一遍。
     var cardsVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        ChatUiBus.openCards.collect { open ->
+            if (open) {
+                cardsVisible = true
+                ChatUiBus.consumeOpenCards()
+            }
+        }
+    }
     // 「事件」入口在屏幕上的位置：卡片归档时朝它飞过去，动画才有落点。
     var cardsEntryCenter by remember { mutableStateOf<Offset?>(null) }
     // 每归档一张卡 +1，用来让入口图标弹一下——"收到了"要看得见。

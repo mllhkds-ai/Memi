@@ -70,7 +70,7 @@ enum class VoiceReleaseAction {
 }
 
 data class ChatUiState(
-    val personaName: String = "米米",
+    val personaName: String = com.memi.domain.model.PersonaDraft.DEFAULT_NAME,
     val personaAvatarId: String = com.memi.domain.model.PetAvatars.DEFAULT_ID,
     val personaAvatarPath: String? = null,
     val speechRate: Float = 1f,
@@ -182,11 +182,12 @@ class ChatViewModel(
         viewModelScope.launch {
             SharedTextBus.text.collect { shared ->
                 if (shared.isNullOrBlank()) return@collect
+                val name = currentPersonaName()
                 _uiState.update {
                     it.copy(
                         input = shared.take(MAX_INPUT_LENGTH),
                         inputMode = ChatInputMode.TEXT,
-                        inputHint = "从别处分享过来的，点发送让她记住",
+                        inputHint = "从别处分享过来的，点发送让${name}记住",
                         focusInputTick = it.focusInputTick + 1,
                     )
                 }
@@ -197,7 +198,10 @@ class ChatViewModel(
         // 单流对话：永远接续同一条时间线，不再"新建对话"。
         viewModelScope.launch {
             val session = conversationRepository.latestSession()
-                ?: conversationRepository.createSession(ONGOING_TITLE, System.currentTimeMillis())
+                ?: conversationRepository.createSession(
+                    ongoingTitle(),
+                    System.currentTimeMillis(),
+                )
             val firstAt = runCatching { conversationRepository.firstSessionAt() }.getOrNull()
             _uiState.update { it.copy(sessionId = session.id, firstChatAt = firstAt ?: session.createdAt) }
             maintenanceScheduler.nudge(session.id)
@@ -307,7 +311,10 @@ class ChatViewModel(
 
     private suspend fun rebindAfterRestore() {
         val session = conversationRepository.latestSession()
-            ?: conversationRepository.createSession(ONGOING_TITLE, System.currentTimeMillis())
+            ?: conversationRepository.createSession(
+                ongoingTitle(),
+                System.currentTimeMillis(),
+            )
         val firstAt = runCatching { conversationRepository.firstSessionAt() }.getOrNull()
         speechQueue.clear()
         pendingImagePayload = null
@@ -1142,9 +1149,16 @@ class ChatViewModel(
         super.onCleared()
     }
 
+    private suspend fun currentPersonaName(): String =
+        runCatching { personaRepository.core().name }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: _uiState.value.personaName
+
+    private suspend fun ongoingTitle(): String = "和${currentPersonaName()}的对话"
+
     private companion object {
         const val MAX_INPUT_LENGTH = 2000
-        const val ONGOING_TITLE = "和米米的对话"
 
         /** 按住不足这么久就松手，视为误触：不转写、不发送。 */
         const val MIN_VOICE_HOLD_MS = 400L

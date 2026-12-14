@@ -8,7 +8,7 @@ object BuiltInSkills {
     val dailyReview = SkillManifest(
         id = "daily_review",
         name = "每日回顾",
-        description = "回顾今天聊过的事和她记住的小事",
+        description = "回顾今天聊过的事和记住的小事",
         triggers = listOf("回顾", "总结今天", "今天过得", "这周过得", "睡前", "review today"),
         category = SkillCategory.DAILY,
         risk = SkillRisk.LOW,

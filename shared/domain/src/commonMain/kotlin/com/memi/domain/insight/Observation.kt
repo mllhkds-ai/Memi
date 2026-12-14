@@ -96,7 +96,7 @@ object ObservationEngine {
             ) {
                 observations += LifeObservation(
                     kind = ObservationKind.NOTIFICATION_OVERLOAD,
-                    text = "今天有 ${digest.total} 条通知，来自 ${digest.appCount} 个应用，难怪会觉得吵。",
+                    text = "今天有 ${digest.total} 条消息通知，来自 ${digest.appCount} 个应用，难怪会觉得吵。",
                     evidence = digest.topApps.firstOrNull()?.let {
                         "最多的是${it.label}（${it.count} 条）"
                     } ?: "通知总数 ${digest.total}",

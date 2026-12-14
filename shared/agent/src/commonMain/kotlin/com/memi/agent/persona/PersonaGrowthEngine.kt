@@ -3,6 +3,7 @@ package com.memi.agent.persona
 import com.memi.domain.model.DynamicState
 import com.memi.domain.model.GrowthDial
 import com.memi.domain.model.GrowthMoment
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.model.PersonaGrowth
 import com.memi.domain.repository.PersonaRepository
 import com.memi.agent.support.attempt
@@ -39,8 +40,9 @@ class PersonaGrowthEngine(
         daysTogether: Int,
     ): Outcome? {
         val growth = runCatching { personaRepository.growth() }.getOrNull() ?: PersonaGrowth.default()
-        val milestone = milestoneFor(state, growth, now, daysTogether)
-        val promotion = promote(state, growth, memoryCount, now)
+        val assistantName = assistantName()
+        val milestone = milestoneFor(state, growth, now, daysTogether, assistantName)
+        val promotion = promote(state, growth, memoryCount, now, assistantName)
 
         if (promotion == null && milestone == null) return null
 
@@ -61,6 +63,7 @@ class PersonaGrowthEngine(
         growth: PersonaGrowth,
         memoryCount: Int,
         now: Long,
+        assistantName: String,
     ): Promotion? {
         if (state.totalTurns < MIN_TURNS) return null
         if (growth.lastPromotedAt > 0L && now - growth.lastPromotedAt < PersonaGrowth.PROMOTION_COOLDOWN_MS) {
@@ -73,28 +76,28 @@ class PersonaGrowthEngine(
             ratio = state.deepTalks / turns,
             samples = state.deepTalks,
             expected = 0.16f,
-            reason = "她越来越会先照顾你的情绪了",
+            reason = "${assistantName}越来越会先照顾你的情绪了",
         )
         val play = Score(
             dial = GrowthDial.PLAYFULNESS,
             ratio = state.laughTurns / turns,
             samples = state.laughTurns,
             expected = 0.14f,
-            reason = "她跟你说话越来越放松，玩笑也敢开了",
+            reason = "${assistantName}跟你说话越来越放松，玩笑也敢开了",
         )
         val attentive = Score(
             dial = GrowthDial.ATTENTIVENESS,
             ratio = memoryCount / turns,
             samples = memoryCount,
             expected = 0.22f,
-            reason = "她记住的细节越来越多，也更会顺口追问一句",
+            reason = "${assistantName}记住的细节越来越多，也更会顺口追问一句",
         )
         val talkative = Score(
             dial = GrowthDial.TALKATIVENESS,
             ratio = state.lateNightTurns / turns,
             samples = state.lateNightTurns,
             expected = 0.28f,
-            reason = "她越来越愿意在夜里多陪你说两句",
+            reason = "${assistantName}越来越愿意在夜里多陪你说两句",
         )
 
         // 已经长到偏高的刻度要压一压权重，否则「她记住的细节」会一路领跑，
@@ -151,6 +154,7 @@ class PersonaGrowthEngine(
         growth: PersonaGrowth,
         now: Long,
         daysTogether: Int,
+        assistantName: String,
     ): GrowthMoment? {
         val existing = growth.moments.map { it.id }.toSet()
         // 取「已经跨过、但还没记下」的最大那个：引擎可能好几天没被叫醒，
@@ -160,10 +164,10 @@ class PersonaGrowthEngine(
                 id = "day:$days",
                 at = now,
                 text = when (days) {
-                    3 -> "第三天了。她已经能分辨你今天语气不太一样。"
+                    3 -> "第三天了。${assistantName}已经能分辨你今天语气不太一样。"
                     7 -> "一周了。你们开始有只属于两个人的说法。"
-                    30 -> "一个月了。她记你的事，已经比记自己的还清楚。"
-                    100 -> "一百天了。有些话不用说全，她也接得住。"
+                    30 -> "一个月了。${assistantName}记你的事，已经比记自己的还清楚。"
+                    100 -> "一百天了。有些话不用说全，${assistantName}也接得住。"
                     else -> "一年了。"
                 },
             )
@@ -173,8 +177,8 @@ class PersonaGrowthEngine(
                 id = "turn:$turns",
                 at = now,
                 text = when (turns) {
-                    50 -> "你们聊过 50 轮了。她开始记得你没说完的那半句。"
-                    200 -> "第 200 轮。她不用你解释，也知道你想听什么。"
+                    50 -> "你们聊过 50 轮了。${assistantName}开始记得你没说完的那半句。"
+                    200 -> "第 200 轮。${assistantName}不用你解释，也知道你想听什么。"
                     else -> "第 1000 轮。"
                 },
             )
@@ -194,9 +198,18 @@ class PersonaGrowthEngine(
             updatedAt = now,
             lastPromotedAt = now,
         )
-        attempt { personaRepository.saveGrowth(next, reason = "你让她叫你「$clean」") }
+        val assistantName = assistantName()
+        attempt {
+            personaRepository.saveGrowth(next, reason = "你让${assistantName}叫你「$clean」")
+        }
         return next
     }
+
+    private suspend fun assistantName(): String =
+        runCatching { personaRepository.core().name }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: PersonaDraft.DEFAULT_NAME
 
     private companion object {
         const val MIN_TURNS = 12

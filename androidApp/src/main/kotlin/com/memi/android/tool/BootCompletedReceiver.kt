@@ -38,7 +38,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 val petName = runCatching { koin.get<PersonaRepository>().core().name }
                     .getOrNull()
                     ?.takeIf { it.isNotBlank() }
-                    ?: "米米"
+                    ?: com.memi.domain.model.PersonaDraft.DEFAULT_NAME
                 TimerScheduler.restore(appContext, repository, petName)
             } catch (e: Exception) {
                 Log.w(TAG, "boot restore failed", e)

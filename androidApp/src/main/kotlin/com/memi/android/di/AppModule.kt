@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.StatFs
 import com.memi.android.MemiShellViewModel
 import com.memi.android.capability.AndroidCapabilityGateway
+import com.memi.android.health.AndroidHealthDataSource
 import com.memi.android.insight.AndroidUsageStatsSource
 import com.memi.android.notify.AndroidDigestScheduler
 import com.memi.android.notify.AndroidNotificationDigestSource
@@ -47,6 +48,7 @@ import com.memi.android.voice.FileTtsCache
 import com.memi.android.telemetry.AndroidModelTelemetry
 import com.memi.data.DefaultAgentAuditRepository
 import com.memi.data.DefaultFeatureToggleRepository
+import com.memi.data.DefaultLifeHintRepository
 import com.memi.data.DefaultLocalDataEvents
 import com.memi.data.DefaultReviewRepository
 import com.memi.data.DefaultSettingsRepository
@@ -72,6 +74,8 @@ import com.memi.domain.diagnostics.DebugEnvironment
 import com.memi.domain.diagnostics.DiagnosticsStore
 import com.memi.domain.diagnostics.LlmTraceStore
 import com.memi.domain.feature.FeatureToggleRepository
+import com.memi.domain.feature.LifeHintRepository
+import com.memi.domain.health.HealthDataSource
 import com.memi.domain.insight.LifeAnalysisSource
 import com.memi.domain.insight.PeriodicReviewSource
 import com.memi.domain.insight.UsageStatsSource
@@ -165,8 +169,10 @@ fun appModule(
     }
     single<AgentAuditRepository> { DefaultAgentAuditRepository(get()) }
     single<FeatureToggleRepository> { DefaultFeatureToggleRepository(get()) }
+    single<LifeHintRepository> { DefaultLifeHintRepository(get()) }
     single<CapabilityGateway> { AndroidCapabilityGateway(context, get(), get()) }
     single<UsageStatsSource> { AndroidUsageStatsSource(context, get()) }
+    single<HealthDataSource> { AndroidHealthDataSource(context, get()) }
     single<ReviewRepository> { DefaultReviewRepository(get()) }
     single {
         PeriodicReviewService(
@@ -177,12 +183,19 @@ fun appModule(
             usageStatsSource = get(),
             notificationDigestSource = get(),
             reviewRepository = get(),
+            healthDataSource = get(),
+            personaRepository = get(),
         )
     }
     single<PeriodicReviewSource> { get<PeriodicReviewService>() }
     single<ReviewGenerator> { get<PeriodicReviewService>() }
     single<ReviewScheduler> { AndroidReviewScheduler(context, get()) }
-    single<LifeAnalysisSource> { LifeAnalysisService(get()) }
+    single<LifeAnalysisSource> {
+        LifeAnalysisService(
+            languageModel = get(),
+            personaRepository = get(),
+        )
+    }
     single { NotificationStore(context) }
     single<NotificationDigestSource> { AndroidNotificationDigestSource(get()) }
     single<DigestScheduler> { AndroidDigestScheduler(context, get()) }
@@ -384,8 +397,10 @@ fun appModule(
             capabilityGateway = get(),
             notificationDigestSource = get(),
             usageStatsSource = get(),
+            healthDataSource = get(),
             reviewRepository = get(),
             analysisSource = get(),
+            lifeHintRepository = get(),
         )
     }
     viewModel {

@@ -28,7 +28,11 @@ object DailyDigestNotifications {
         )
     }
 
-    fun show(context: Context, text: String) {
+    fun show(
+        context: Context,
+        text: String,
+        petName: String = com.memi.domain.model.PersonaDraft.DEFAULT_NAME,
+    ) {
         ensureChannel(context)
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
@@ -41,7 +45,7 @@ object DailyDigestNotifications {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_timer_notification)
-            .setContentTitle("米米 · 今晚的通知摘要")
+            .setContentTitle("$petName · 今晚的通知摘要")
             .setContentText(text.lineSequence().firstOrNull().orEmpty())
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

@@ -87,6 +87,7 @@ import com.memi.ui.components.SectionTitle
 import com.memi.ui.motion.MemiMotion
 import com.memi.ui.motion.rememberLastNonNull
 import com.memi.ui.components.TagPill
+import com.memi.ui.theme.LocalAssistantName
 import com.memi.ui.theme.MemiDimens
 import com.memi.ui.theme.MemiTextAlpha
 import com.memi.ui.theme.MemiTint
@@ -159,6 +160,7 @@ fun MemoryScreen(
     onDismissError: () -> Unit,
     onOpenDrawer: (() -> Unit)? = null,
 ) {
+    val assistantName = LocalAssistantName.current
     LaunchedEffect(state.notice) {
         if (state.notice != null) {
             delay(3000)
@@ -177,7 +179,7 @@ fun MemoryScreen(
     ) {
         MemiHeader(
             title = "记忆",
-            subtitle = "她眼里的你，和一起走过的日子",
+            subtitle = "${assistantName}眼里的你，和一起走过的日子",
             onOpenDrawer = onOpenDrawer,
             trailing = {
                 if (state.tab == MemoryTab.DETAIL && state.memories.isNotEmpty()) {
@@ -286,11 +288,11 @@ fun MemoryScreen(
     state.editing?.let { item ->
         AlertDialog(
             onDismissRequest = onDismissEdit,
-            title = { Text("她记的是这样") },
+            title = { Text("${assistantName}记的是这样") },
             text = {
                 Column {
                     Text(
-                        text = "如果记得不对，直接改成你现在的样子。她会按新的记，不会两条都留着。",
+                        text = "如果记得不对，直接改成你现在的样子。${assistantName}会按新的记，不会两条都留着。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -324,7 +326,7 @@ fun MemoryScreen(
         AlertDialog(
             onDismissRequest = onDismissClearAll,
             title = { Text("清空全部记忆？") },
-            text = { Text("她会忘记所有记住的小事、偏好和一起经历的日子，对话记录不会被删除。这一步无法撤销。") },
+            text = { Text("${assistantName}会忘记所有记住的小事、偏好和一起经历的日子，对话记录不会被删除。这一步无法撤销。") },
             confirmButton = {
                 TextButton(onClick = onConfirmClearAll) {
                     Text("全部清空", color = MaterialTheme.colorScheme.error)
@@ -340,6 +342,7 @@ fun MemoryScreen(
 /** 三个视角的切换：懂你 / 经历 / 记得。 */
 @Composable
 private fun MemoryTabBar(selected: MemoryTab, onSelect: (MemoryTab) -> Unit) {
+    val assistantName = LocalAssistantName.current
     val tabs = enumValues<MemoryTab>()
     Row(
         modifier = Modifier
@@ -411,7 +414,11 @@ private fun MemoryTabBar(selected: MemoryTab, onSelect: (MemoryTab) -> Unit) {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = tab.label,
+                                    text = if (tab == MemoryTab.UNDERSTAND) {
+                                        "${assistantName}懂你"
+                                    } else {
+                                        tab.label
+                                    },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = labelColor,
                                 )
@@ -429,12 +436,13 @@ private fun MemoryTabBar(selected: MemoryTab, onSelect: (MemoryTab) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UnderstandingPane(state: MemoryUiState, wide: Boolean) {
+    val assistantName = LocalAssistantName.current
     val impression = state.recentImpression
     if (impression == null && state.intentions.isEmpty() && state.goals.isEmpty()) {
         Column(modifier = Modifier.fillMaxSize()) {
             EmptyState(
                 title = "还不太了解你",
-                subtitle = "多聊几次，她会慢慢摸清你的偏好、习惯，也会记住你答应过的事。",
+                subtitle = "多聊几次，${assistantName}会慢慢摸清你的偏好、习惯，也会记住你答应过的事。",
                 avatarId = state.personaAvatarId,
                 customAvatarPath = state.personaAvatarPath,
             )
@@ -464,7 +472,7 @@ private fun UnderstandingPane(state: MemoryUiState, wide: Boolean) {
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SectionTitle("她慢慢摸清的你")
+                    SectionTitle("${assistantName}慢慢摸清的你")
                     if (state.intentions.isEmpty()) {
                         ColumnHint("还没有特别明显的偏好，多聊几句就会慢慢长出来。")
                     } else {
@@ -497,7 +505,7 @@ private fun UnderstandingPane(state: MemoryUiState, wide: Boolean) {
         }
         if (state.intentions.isNotEmpty()) {
             item(key = "understand-title") {
-                SectionTitle("她慢慢摸清的你")
+                SectionTitle("${assistantName}慢慢摸清的你")
             }
             items(state.intentions, key = { it.id }) { profile ->
                 IntentionCard(profile)
@@ -522,6 +530,7 @@ private fun UnderstandingPane(state: MemoryUiState, wide: Boolean) {
  */
 @Composable
 private fun ImpressionCard(item: MemoryItem) {
+    val assistantName = LocalAssistantName.current
     MemiCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -544,7 +553,7 @@ private fun ImpressionCard(item: MemoryItem) {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "这是她自己记的，不是聊天记录。日子变了，这段话也会跟着变。",
+            text = "这是${assistantName}自己记的，不是聊天记录。日子变了，这段话也会跟着变。",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = MemiTextAlpha.Secondary),
         )
@@ -654,6 +663,7 @@ private fun ExperiencePane(
     wide: Boolean,
     onGenerateRecollection: () -> Unit,
 ) {
+    val assistantName = LocalAssistantName.current
     if (wide) {
         // 宽屏两栏：回忆卡的高低差得厉害，按"前一半 / 后一半"硬切会让一栏拖得很长、
         // 另一栏早早见底；瀑布流网格又只能在整张卡的粒度上分配，残余落差还是一张卡那么高。
@@ -674,8 +684,8 @@ private fun ExperiencePane(
             if (state.recollections.isEmpty()) {
                 EmptyState(
                     title = "还没有回忆",
-                    subtitle = "等我们一起走过一些日子，她会把经历整理在这里。" +
-                        "这里不是消息列表，是她真正记住的部分。",
+                    subtitle = "等我们一起走过一些日子，${assistantName}会把经历整理在这里。" +
+                        "这里不是消息列表，是${assistantName}真正记住的部分。",
                     avatarId = state.personaAvatarId,
                     customAvatarPath = state.personaAvatarPath,
                 )
@@ -708,8 +718,8 @@ private fun ExperiencePane(
             item(key = "experience-empty") {
                 EmptyState(
                     title = "还没有回忆",
-                    subtitle = "等我们一起走过一些日子，她会把经历整理在这里。" +
-                        "这里不是消息列表，是她真正记住的部分。",
+                    subtitle = "等我们一起走过一些日子，${assistantName}会把经历整理在这里。" +
+                        "这里不是消息列表，是${assistantName}真正记住的部分。",
                     avatarId = state.personaAvatarId,
                     customAvatarPath = state.personaAvatarPath,
                 )
@@ -727,9 +737,10 @@ private fun ExperienceHead(
     state: MemoryUiState,
     onGenerateRecollection: () -> Unit,
 ) {
+    val assistantName = LocalAssistantName.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = "她把一起走过的日子重新读过，留下的不是聊天记录。",
+            text = "${assistantName}把一起走过的日子重新读过，留下的不是聊天记录。",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
@@ -913,10 +924,11 @@ private fun MemorySearchField(state: MemoryUiState, onQueryChange: (String) -> U
 
 @Composable
 private fun MemoryEmptyResults(state: MemoryUiState) {
+    val assistantName = LocalAssistantName.current
     EmptyState(
         title = if (state.memories.isEmpty()) "还没有记忆" else "没有找到相关记忆",
         subtitle = if (state.memories.isEmpty()) {
-            "你们聊过的事，她会自己慢慢收好。等下次她忽然提起，就是记住了。"
+            "你们聊过的事，${assistantName}会自己慢慢收好。等下次${assistantName}忽然提起，就是记住了。"
         } else {
             "换个关键词，或者切换上面的分类看看。"
         },
@@ -958,9 +970,10 @@ private fun FlowRowCompat(state: MemoryUiState, onSelectLayer: (MemoryLayer?) ->
 
 @Composable
 private fun MemoryStatsCard(state: MemoryUiState, onConsolidate: () -> Unit) {
+    val assistantName = LocalAssistantName.current
     MemiCard {
         Text(
-            text = "她记得 ${state.memories.size} 件关于你的事",
+            text = "${assistantName}记得 ${state.memories.size} 件关于你的事",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -972,7 +985,7 @@ private fun MemoryStatsCard(state: MemoryUiState, onConsolidate: () -> Unit) {
         )
         Spacer(Modifier.height(14.dp))
         MemiPrimaryButton(
-            text = if (state.isConsolidating) "她在想…" else "让她再想想",
+            text = if (state.isConsolidating) "${assistantName}在想…" else "让${assistantName}再想想",
             onClick = onConsolidate,
             enabled = !state.isConsolidating,
             loading = state.isConsolidating,
@@ -988,13 +1001,14 @@ private fun MemoryStatsCard(state: MemoryUiState, onConsolidate: () -> Unit) {
  */
 @Composable
 private fun memorySummaryLine(state: MemoryUiState): String {
+    val assistantName = LocalAssistantName.current
     val parts = buildList {
         if (state.semanticCount > 0) add("${state.semanticCount} 件是你长期的偏好和样子")
         if (state.eventCount > 0) add("${state.eventCount} 件是你们一起经历的")
         if (state.summaryCount > 0) add("还有一段是最近的你")
     }
     return if (parts.isEmpty()) {
-        "再多聊几句，她就能慢慢摸清你的脾气。"
+        "再多聊几句，${assistantName}就能慢慢摸清你的脾气。"
     } else {
         "其中" + parts.joinToString("，") + "。"
     }

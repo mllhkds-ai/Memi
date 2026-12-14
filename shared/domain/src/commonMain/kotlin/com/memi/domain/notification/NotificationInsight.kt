@@ -25,6 +25,26 @@ data class NotificationEntry(
     val postedAt: Long,
     val ongoing: Boolean = false,
     val clearable: Boolean = true,
+    /** 系统通知 key（包名 + id + tag + user）；同一通知的更新会复用它，用来去重。 */
+    val key: String? = null,
+)
+
+/**
+ * 一条通知里判断「算不算消息通知」需要的信息。
+ *
+ * 不包含正文以外的内容；正文只用于分类，落库时仍按既有规则隐藏验证码。
+ */
+data class NotificationSignal(
+    val packageName: String,
+    val title: String?,
+    val text: String?,
+    val systemCategory: String?,
+    val ongoing: Boolean = false,
+    val groupSummary: Boolean = false,
+    val hasMediaSession: Boolean = false,
+    val hasProgress: Boolean = false,
+    /** MessagingStyle 通知：聊天消息的强信号。 */
+    val hasMessageStyle: Boolean = false,
 )
 
 data class AppNotificationCount(
@@ -69,9 +89,14 @@ object NotificationClassifier {
         RegexOption.IGNORE_CASE,
     )
 
-    private val SOCIAL_PACKAGES = setOf(
+    /** 常见聊天/消息应用。它们未必声明消息类别，但通知通常是消息。 */
+    private val MESSAGING_PACKAGES = setOf(
         "com.tencent.mm",
         "com.tencent.mobileqq",
+        "com.tencent.tim",
+        "com.tencent.wework",
+        "com.alibaba.android.rimet",
+        "com.ss.android.lark",
         "com.sina.weibo",
         "com.instagram.android",
         "com.whatsapp",
@@ -79,7 +104,46 @@ object NotificationClassifier {
         "com.facebook.orca",
         "com.google.android.apps.messaging",
         "com.android.mms",
+        "com.android.messaging",
+        "com.android.email",
+        "com.google.android.gm",
+        "com.microsoft.office.outlook",
         "jp.naver.line.android",
+        "com.samsung.android.messaging",
+        "com.microsoft.teams",
+        "com.Slack",
+        "com.discord",
+        "com.xingin.xhs",
+        "com.ss.android.ugc.aweme",
+        "com.zhiliaoapp.musically",
+    )
+
+    /** 系统明确标成消息的类别（Android 的 CATEGORY_MESSAGE 实际值是 "msg"）。 */
+    private val MESSAGE_CATEGORIES = setOf("msg", "email", "social")
+
+    /**
+     * 明确不是「消息」的类别：闹钟、来电、进度、媒体控制、系统状态等。
+     * 这些再频繁也不该被当成有人来找你。
+     */
+    private val NON_MESSAGE_CATEGORIES = setOf(
+        "alarm",
+        "call",
+        "error",
+        "event",
+        "location_sharing",
+        "missed_call",
+        "navigation",
+        "progress",
+        "promo",
+        "recommendation",
+        "reminder",
+        "service",
+        "status",
+        "stopwatch",
+        "system",
+        "transport",
+        "voicemail",
+        "workout",
     )
 
     fun classify(
@@ -95,7 +159,7 @@ object NotificationClassifier {
             TRAVEL.containsMatchIn(content) -> NotificationCategory.TRAVEL
             WORK.containsMatchIn(content) -> NotificationCategory.WORK
             PROMO.containsMatchIn(content) -> NotificationCategory.PROMO
-            packageName in SOCIAL_PACKAGES -> NotificationCategory.SOCIAL
+            packageName in MESSAGING_PACKAGES -> NotificationCategory.SOCIAL
             systemCategory == "msg" ||
                 systemCategory == "social" ||
                 systemCategory == "email" -> NotificationCategory.SOCIAL
@@ -108,6 +172,40 @@ object NotificationClassifier {
             else -> NotificationCategory.OTHER
         }
     }
+
+    /**
+     * 只让「消息通知」进入统计。
+     *
+     * 播放控制、下载/上传进度、前台服务、系统状态、促销推送等都不算；
+     * 同一通知的更新由调用方按 key 去重，这里只负责判断类型。
+     */
+    fun isMessageNotification(signal: NotificationSignal): Boolean {
+        if (signal.ongoing || signal.groupSummary) return false
+        if (signal.hasMediaSession || signal.hasProgress) return false
+        if (isSystemPackage(signal.packageName)) return false
+
+        val category = signal.systemCategory?.lowercase()
+        if (category in NON_MESSAGE_CATEGORIES) return false
+        if (category in MESSAGE_CATEGORIES) return true
+        if (signal.hasMessageStyle) return true
+        if (signal.packageName in MESSAGING_PACKAGES) return true
+
+        // 没有类别信息的老应用：按内容判断，明确不是消息的一律不统计。
+        return when (classify(signal.packageName, signal.title, signal.text, null)) {
+            NotificationCategory.OTP,
+            NotificationCategory.SOCIAL,
+            NotificationCategory.WORK,
+            -> true
+
+            else -> false
+        }
+    }
+
+    private fun isSystemPackage(packageName: String): Boolean =
+        packageName == "android" ||
+            packageName.startsWith("com.android.systemui") ||
+            packageName.startsWith("com.android.settings") ||
+            (packageName.startsWith("com.android.") && packageName !in MESSAGING_PACKAGES)
 }
 
 object NotificationDigestBuilder {
@@ -140,9 +238,9 @@ object NotificationDigestBuilder {
     }
 
     fun render(digest: NotificationDigest): String {
-        if (digest.isEmpty) return "今天到现在还没有通知。"
+        if (digest.isEmpty) return "今天到现在还没有消息通知。"
         return buildString {
-            append("今天到现在收到 ${digest.total} 条通知，来自 ${digest.appCount} 个应用。")
+            append("今天到现在收到 ${digest.total} 条消息通知，来自 ${digest.appCount} 个应用。")
             DISPLAY_ORDER.forEach { category ->
                 val count = digest.categoryCounts[category] ?: 0
                 if (count > 0) {

@@ -109,7 +109,8 @@ class MemiApp : Application() {
             appScope.launch {
                 runCatching {
                     val petName = koin.get<PersonaRepository>().core().name
-                        .takeIf { it.isNotBlank() } ?: "米米"
+                        .takeIf { it.isNotBlank() }
+                        ?: com.memi.domain.model.PersonaDraft.DEFAULT_NAME
                     TimerScheduler.restore(this@MemiApp, koin.get<TimerRepository>(), petName)
                 }.onFailure {
                     Log.e("MemiTimer", "restore on start failed", it)
@@ -127,6 +128,22 @@ class MemiApp : Application() {
 
             // 桌面小组件：进程起来时刷一次，之后由系统 30 分钟周期和计时器变更触发。
             MemiWidgetUpdater.updateAll(this)
+
+            // 昵称、功能开关变化时也主动刷新桌面小组件，不等下一次 30 分钟周期。
+            appScope.launch {
+                runCatching {
+                    koin.get<PersonaRepository>().observeCore().collect {
+                        MemiWidgetUpdater.updateAll(this@MemiApp)
+                    }
+                }
+            }
+            appScope.launch {
+                runCatching {
+                    koin.get<FeatureToggleRepository>().toggles.collect {
+                        MemiWidgetUpdater.updateAll(this@MemiApp)
+                    }
+                }
+            }
 
             // 记忆整理的时机全部交给后台：静默一段时间、退到后台、冷启动补跑。
             runCatching { installMemoryMaintenance(koin.get<MemoryMaintenanceScheduler>()) }

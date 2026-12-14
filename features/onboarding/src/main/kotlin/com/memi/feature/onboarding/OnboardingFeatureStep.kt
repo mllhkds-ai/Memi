@@ -43,10 +43,10 @@ import com.memi.ui.components.TagPill
 import com.memi.ui.theme.MemiTint
 
 @Composable
-internal fun OnboardingFeatureStep(skills: List<SkillManifest>) {
+internal fun OnboardingFeatureStep(skills: List<SkillManifest>, assistantName: String) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         OnboardingStepHeading(
-            eyebrow = "第二步 · 她能做什么",
+            eyebrow = "第二步 · ${assistantName}能做什么",
             title = "不只是聊天",
             subtitle = "这些技能会在合适的时候自己出现，不用记口令；也能在设置里随时关掉。",
         )
@@ -65,7 +65,7 @@ internal fun OnboardingFeatureStep(skills: List<SkillManifest>) {
             }
         }
 
-        CoreAbilitiesCard()
+        CoreAbilitiesCard(assistantName = assistantName)
 
         Text(
             text = "技能随时可以在「设置 · 技能」里开关。",
@@ -170,11 +170,11 @@ private fun RiskTag(risk: SkillRisk) {
 }
 
 @Composable
-private fun CoreAbilitiesCard() {
+private fun CoreAbilitiesCard(assistantName: String) {
     MemiCard(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.045f)) {
         SectionTitle(
-            text = "她的底子",
-            subtitle = "这些不是开关，是她一直会做的事。",
+            text = "${assistantName}的底子",
+            subtitle = "这些不是开关，是${assistantName}一直会做的事。",
         )
         Spacer(Modifier.height(6.dp))
         AbilityRow(
@@ -192,7 +192,7 @@ private fun CoreAbilitiesCard() {
         AbilityRow(
             icon = Icons.Rounded.NotificationsActive,
             title = "在合适的时候找你",
-            subtitle = "日程临近或约定到期，她会轻轻提醒一句。",
+            subtitle = "日程临近或约定到期，${assistantName}会轻轻提醒一句。",
         )
         SoftDivider(Modifier.padding(vertical = 4.dp))
         AbilityRow(

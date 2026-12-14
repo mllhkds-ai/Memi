@@ -40,6 +40,7 @@ import com.memi.domain.model.ChatMessage
 import com.memi.domain.model.expiredIfDue
 import com.memi.domain.model.ProactiveKind
 import com.memi.domain.model.ProactiveSuggestion
+import com.memi.ui.theme.LocalAssistantName
 import com.memi.ui.theme.MemiDimens
 import com.memi.ui.theme.MemiTextAlpha
 import com.memi.ui.util.formatRelative
@@ -68,6 +69,7 @@ internal fun CardsSheet(
     /** 正在确认上一张卡时把按钮一起收起来，避免连点两次写入。 */
     busy: Boolean = false,
 ) {
+    val assistantName = LocalAssistantName.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -94,7 +96,7 @@ internal fun CardsSheet(
                 ) {
                     if (suggestions.isNotEmpty()) {
                         item(key = "section-suggestions") {
-                            SectionHeader("她提醒你的事", suggestions.size)
+                            SectionHeader("${assistantName}提醒你的事", suggestions.size)
                         }
                         items(suggestions, key = { "suggestion-${it.id}" }) { suggestion ->
                             SuggestionCard(
@@ -179,6 +181,7 @@ private fun SuggestionCard(
 
 @Composable
 private fun CardsHeader(total: Int, pending: Int) {
+    val assistantName = LocalAssistantName.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -200,7 +203,7 @@ private fun CardsHeader(total: Int, pending: Int) {
             Text(
                 text = when {
                     pending > 0 -> "$pending 件事等你点头，一共记着 $total 件"
-                    total == 0 -> "她替你办过的事会收在这里"
+                    total == 0 -> "${assistantName}替你办过的事会收在这里"
                     else -> "一共记着 $total 件，都不用你现在动手"
                 },
                 style = MaterialTheme.typography.bodyMedium,
@@ -212,6 +215,7 @@ private fun CardsHeader(total: Int, pending: Int) {
 
 @Composable
 private fun CardsEmpty() {
+    val assistantName = LocalAssistantName.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -227,13 +231,13 @@ private fun CardsEmpty() {
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "这里会收着她替你办过的事",
+            text = "这里会收着${assistantName}替你办过的事",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "跟她说「十分钟后提醒我喝水」，或者「明天下午三点帮我约牙医」。" +
+            text = "跟${assistantName}说「十分钟后提醒我喝水」，或者「明天下午三点帮我约牙医」。" +
                 "提醒、待确认的日程、标成完成的约定，都会出现在这儿。",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

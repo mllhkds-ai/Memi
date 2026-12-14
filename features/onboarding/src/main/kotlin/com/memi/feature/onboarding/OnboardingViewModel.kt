@@ -140,7 +140,7 @@ class OnboardingViewModel(
         val state = _uiState.value
         if (state.saving) return
         if (state.step == OnboardingStep.PET_SETUP && state.draft.name.trim().isEmpty()) {
-            _uiState.update { it.copy(nameError = "先给她起个名字吧") }
+            _uiState.update { it.copy(nameError = "先起个名字吧") }
             return
         }
         val next = OnboardingStep.entries.getOrNull(state.step.ordinal + 1) ?: return
@@ -166,7 +166,7 @@ class OnboardingViewModel(
     fun finish() {
         val state = _uiState.value
         if (state.step == OnboardingStep.PET_SETUP && state.draft.name.trim().isEmpty()) {
-            _uiState.update { it.copy(nameError = "先给她起个名字吧") }
+            _uiState.update { it.copy(nameError = "先起个名字吧") }
             return
         }
         // 没改任何设定就点完成，不重写人格；老用户的慢变量不会被默认值覆盖。

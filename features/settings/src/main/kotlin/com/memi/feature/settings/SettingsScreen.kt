@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,6 +77,7 @@ import com.memi.domain.capability.CapabilityId
 import com.memi.domain.capability.CapabilityState
 import com.memi.domain.capability.CapabilityStatus
 import com.memi.domain.capability.ShizukuStatus
+import com.memi.domain.health.HealthPermissions
 import com.memi.domain.skill.SkillCategory
 import com.memi.feature.backup.SettingsBackupCard
 import com.memi.ui.components.BalancedSplit
@@ -87,7 +91,10 @@ import com.memi.ui.theme.MemiDimens
 import com.memi.ui.theme.MemiTextAlpha
 import com.memi.ui.theme.MemiTint
 import com.memi.ui.util.formatRelative
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -131,6 +138,7 @@ fun SettingsRoute(
         onNotificationDigestToggle = viewModel::setNotificationDigest,
         onAutoDigestToggle = viewModel::setAutoDigest,
         onObservationToggle = viewModel::setObservation,
+        onHealthToggle = viewModel::setHealthData,
         onWeeklyReviewToggle = viewModel::setWeeklyReview,
     )
 }
@@ -168,6 +176,7 @@ fun SettingsScreen(
     onNotificationDigestToggle: (Boolean) -> Unit = {},
     onAutoDigestToggle: (Boolean) -> Unit = {},
     onObservationToggle: (Boolean) -> Unit = {},
+    onHealthToggle: (Boolean) -> Unit = {},
     onWeeklyReviewToggle: (Boolean) -> Unit = {},
     onOpenDrawer: (() -> Unit)? = null,
     onOpenDebug: () -> Unit = {},
@@ -232,6 +241,7 @@ fun SettingsScreen(
                             onNotificationDigestToggle = onNotificationDigestToggle,
                             onAutoDigestToggle = onAutoDigestToggle,
                             onObservationToggle = onObservationToggle,
+                            onHealthToggle = onHealthToggle,
                             onWeeklyReviewToggle = onWeeklyReviewToggle,
                             onRequestCapability = onRequestCapability,
                             autoPlayTts = state.autoPlayTts,
@@ -300,6 +310,7 @@ fun SettingsScreen(
                                     onNotificationDigestToggle = onNotificationDigestToggle,
                                     onAutoDigestToggle = onAutoDigestToggle,
                                     onObservationToggle = onObservationToggle,
+                                    onHealthToggle = onHealthToggle,
                                     onWeeklyReviewToggle = onWeeklyReviewToggle,
                                     onRequestCapability = onRequestCapability,
                                     autoPlayTts = state.autoPlayTts,
@@ -578,6 +589,7 @@ private fun AbilitiesCard(
     onNotificationDigestToggle: (Boolean) -> Unit,
     onAutoDigestToggle: (Boolean) -> Unit,
     onObservationToggle: (Boolean) -> Unit,
+    onHealthToggle: (Boolean) -> Unit,
     onWeeklyReviewToggle: (Boolean) -> Unit,
     onRequestCapability: (CapabilityId) -> Unit,
     autoPlayTts: Boolean,
@@ -647,6 +659,14 @@ private fun AbilitiesCard(
         )
         Spacer(Modifier.height(6.dp))
         MemiSwitchRow(
+            title = "运动与健康",
+            checked = state.featureToggles.healthData,
+            onCheckedChange = onHealthToggle,
+            subtitle = "读步数、运动、心率和睡眠；手表/手环同步到健康连接即可",
+        )
+        HealthPermissionSection()
+        Spacer(Modifier.height(6.dp))
+        MemiSwitchRow(
             title = "陪你回顾",
             checked = state.featureToggles.weeklyReview,
             onCheckedChange = onWeeklyReviewToggle,
@@ -684,7 +704,7 @@ private fun AbilitiesCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    skillDetail(toggle.manifest.id)?.let { detail ->
+                    skillDetail(toggle.manifest.id, state.personaName)?.let { detail ->
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = detail,
@@ -789,11 +809,11 @@ private fun List<CapabilityStatus>.granted(id: CapabilityId): Boolean =
     firstOrNull { it.id == id }?.state == CapabilityState.GRANTED
 
 /** 这个技能到底会动什么。写人话，不显示工具 id。 */
-private fun skillDetail(skillId: String): String? = when (skillId) {
+private fun skillDetail(skillId: String, personaName: String): String? = when (skillId) {
     "daily_review" -> "会读今天的对话和记住的小事，写一段回顾；没有素材时不会硬凑"
     "calendar_assistant" -> "只读系统日历，回答今天/明天的安排"
     "calendar_write" -> "会请求写入系统日历，每次都要你点确认"
-    "memory_companion" -> "不调用工具，只是提醒她多用记得的事"
+    "memory_companion" -> "不调用工具，只是提醒${personaName}多用记得的事"
     else -> null
 }
 
@@ -1288,6 +1308,150 @@ private fun openShizukuGuide(context: Context) {
     }
 }
 
+/**
+ * 运动与健康权限。
+ *
+ * Health Connect 的读权限是运行时授权，不走系统设置里的特殊访问，
+ * 所以单独用 ActivityResultContract 发请求；关掉开关不会撤销系统里已经给的授权。
+ */
+@Composable
+private fun HealthPermissionSection() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    var providerStatus by remember { mutableStateOf<Int?>(null) }
+    var granted by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    fun refresh() {
+        scope.launch {
+            val (sdk, permissions) = withContext(Dispatchers.IO) {
+                val sdkStatus = runCatching { HealthConnectClient.getSdkStatus(context) }
+                    .getOrDefault(HealthConnectClient.SDK_UNAVAILABLE)
+                val grantedPermissions = if (sdkStatus == HealthConnectClient.SDK_AVAILABLE) {
+                    runCatching {
+                        HealthConnectClient.getOrCreate(context)
+                            .permissionController
+                            .getGrantedPermissions()
+                    }.getOrDefault(emptySet())
+                } else {
+                    emptySet()
+                }
+                sdkStatus to grantedPermissions
+            }
+            providerStatus = sdk
+            granted = permissions
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract(),
+    ) { result ->
+        granted = result
+        refresh()
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val requested = HealthPermissions.READ_ALL
+    val status = providerStatus
+    when {
+        status == null -> PermissionRow(
+            title = "读取运动与健康",
+            allowed = false,
+            statusText = "正在检查…",
+            actionText = null,
+            onAction = {},
+        )
+
+        status != HealthConnectClient.SDK_AVAILABLE -> PermissionRow(
+            title = "读取运动与健康",
+            allowed = false,
+            statusText = if (status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+                "需要更新系统健康连接"
+            } else {
+                "需要先安装系统健康连接"
+            },
+            actionText = if (status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+                "去更新"
+            } else {
+                "去安装"
+            },
+            onAction = { openHealthConnectInstall(context) },
+        )
+
+        else -> {
+            val grantedCount = granted.count { it in requested }
+            val allGranted = granted.containsAll(requested)
+            PermissionRow(
+                title = "读取运动与健康",
+                allowed = allGranted,
+                statusText = if (grantedCount == 0) {
+                    "未允许"
+                } else {
+                    "已允许 $grantedCount/${requested.size} 项"
+                },
+                actionText = if (allGranted) null else if (grantedCount == 0) "去允许" else "补充允许",
+                onAction = {
+                    // 个别 ROM 上健康连接的授权页可能缺失，启动失败时退回系统设置，不要点了没反应。
+                    runCatching { permissionLauncher.launch(requested) }
+                        .onFailure { openHealthConnectFallback(context) }
+                },
+            )
+        }
+    }
+    Spacer(Modifier.height(2.dp))
+    Text(
+        text = "会读取步数、距离、活动消耗、运动、心率、静息心率和睡眠；只在本机汇总，不上传。",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+private fun openHealthConnectInstall(context: Context) {
+    val candidates = listOf(
+        Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("market://details?id=com.google.android.apps.healthdata"),
+        ),
+        Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"),
+        ),
+    )
+    if (!startFirstIntent(context, candidates)) openHealthConnectFallback(context)
+}
+
+/** 健康连接不可用 / 授权页启动失败时的兜底：先试健康设置，再退回系统设置。 */
+private fun openHealthConnectFallback(context: Context) {
+    val candidates = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            add(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
+        }
+        add(Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"))
+        add(Intent(Settings.ACTION_SETTINGS))
+    }
+    startFirstIntent(context, candidates)
+}
+
+private fun startFirstIntent(context: Context, intents: List<Intent>): Boolean {
+    intents.forEach { intent ->
+        if (runCatching {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+        ) {
+            return true
+        }
+    }
+    return false
+}
+
 @Composable
 private fun CalendarPermissionSection() {
     val context = LocalContext.current
@@ -1355,6 +1519,7 @@ private fun PermissionRow(
     allowed: Boolean,
     actionText: String?,
     onAction: () -> Unit,
+    statusText: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1369,12 +1534,12 @@ private fun PermissionRow(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = if (allowed) "已允许" else "未允许",
+                text = statusText ?: if (allowed) "已允许" else "未允许",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (allowed) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.error
+                color = when {
+                    allowed -> MaterialTheme.colorScheme.secondary
+                    statusText == null -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
         }

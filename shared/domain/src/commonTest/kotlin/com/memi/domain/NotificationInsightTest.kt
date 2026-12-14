@@ -4,8 +4,10 @@ import com.memi.domain.notification.NotificationCategory
 import com.memi.domain.notification.NotificationClassifier
 import com.memi.domain.notification.NotificationDigestBuilder
 import com.memi.domain.notification.NotificationEntry
+import com.memi.domain.notification.NotificationSignal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class NotificationInsightTest {
@@ -66,7 +68,7 @@ class NotificationInsightTest {
         assertEquals("微信", digest.topApps.first().label)
 
         val text = NotificationDigestBuilder.render(digest)
-        assertTrue(text.contains("4 条通知"))
+        assertTrue(text.contains("4 条消息通知"))
         assertTrue(text.contains("社交 2 条"))
         assertTrue(text.contains("验证码 1 条已隐藏"))
         assertTrue(!text.contains("123456"))
@@ -75,6 +77,99 @@ class NotificationInsightTest {
     @Test
     fun `empty digest is gentle`() {
         val text = NotificationDigestBuilder.render(NotificationDigestBuilder.build(emptyList()))
-        assertTrue(text.contains("还没有通知"))
+        assertTrue(text.contains("还没有消息通知"))
+    }
+
+    @Test
+    fun `message notifications from chat apps are counted`() {
+        assertTrue(
+            NotificationClassifier.isMessageNotification(
+                NotificationSignal(
+                    packageName = "com.tencent.mm",
+                    title = "张三",
+                    text = "在吗",
+                    systemCategory = null,
+                ),
+            ),
+        )
+        assertTrue(
+            NotificationClassifier.isMessageNotification(
+                NotificationSignal(
+                    packageName = "com.example.chat",
+                    title = "李四",
+                    text = "晚上吃饭",
+                    systemCategory = null,
+                    hasMessageStyle = true,
+                ),
+            ),
+        )
+        assertTrue(
+            NotificationClassifier.isMessageNotification(
+                NotificationSignal(
+                    packageName = "com.example.sms",
+                    title = "银行",
+                    text = "验证码 123456",
+                    systemCategory = "msg",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `playback progress summary and system notifications are ignored`() {
+        assertFalse(
+            NotificationClassifier.isMessageNotification(
+                NotificationSignal(
+                    packageName = "com.netease.cloudmusic",
+                    title = "正在播放",
+                    text = "晴天",
+                    systemCategory = "transport",
+                    ongoing = true,
+                    hasMediaSession = true,
+                ),
+            ),
+        )
+        assertFalse(
+            NotificationClassifier.isMessageNotification(
+                NotificationSignal(
+                    packageName = "com.tencent.mm",
+                    title = "微信",
+                    text = "3 条消息",
+                    systemCategory = null,
+                    groupSummary = true,
+                ),
+            ),
+        )
+        assertFalse(
+            NotificationClassifier.isMessageNotification(
+                NotificationSignal(
+                    packageName = "com.example.download",
+                    title = "下载中",
+                    text = "50%",
+                    systemCategory = "progress",
+                    hasProgress = true,
+                ),
+            ),
+        )
+        assertFalse(
+            NotificationClassifier.isMessageNotification(
+                NotificationSignal(
+                    packageName = "com.android.systemui",
+                    title = "已连接充电器",
+                    text = null,
+                    systemCategory = "status",
+                ),
+            ),
+        )
+        assertFalse(
+            NotificationClassifier.isMessageNotification(
+                NotificationSignal(
+                    packageName = "com.taobao",
+                    title = "限时秒杀",
+                    text = "满减优惠券",
+                    systemCategory = null,
+                ),
+            ),
+        )
     }
 }

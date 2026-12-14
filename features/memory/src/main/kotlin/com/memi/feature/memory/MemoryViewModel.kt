@@ -13,6 +13,7 @@ import com.memi.domain.model.MemoryCategory
 import com.memi.domain.model.MemoryItem
 import com.memi.domain.model.MemoryLayer
 import com.memi.domain.model.MemoryStatus
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.model.PetAvatars
 import com.memi.domain.model.Recollection
 import com.memi.domain.model.userFacingContent
@@ -33,13 +34,14 @@ import kotlinx.coroutines.launch
 
 /** 同一个「记忆」页里的三个视角，对应三种不同的记忆抽象层次。 */
 enum class MemoryTab(val label: String) {
-    UNDERSTAND("她懂你"),
+    UNDERSTAND("懂你"),
     EXPERIENCE("一起经历"),
     DETAIL("记得的事"),
 }
 
 data class MemoryUiState(
     val tab: MemoryTab = MemoryTab.UNDERSTAND,
+    val personaName: String = PersonaDraft.DEFAULT_NAME,
     val personaAvatarId: String = PetAvatars.DEFAULT_ID,
     val personaAvatarPath: String? = null,
     val memories: List<MemoryItem> = emptyList(),
@@ -117,6 +119,7 @@ class MemoryViewModel(
             personaRepository?.observeCore()?.collect { persona ->
                 _uiState.update {
                     it.copy(
+                        personaName = persona.name,
                         personaAvatarId = persona.avatarId,
                         personaAvatarPath = persona.avatarImagePath,
                     )
@@ -182,16 +185,18 @@ class MemoryViewModel(
                         return@launch
                     }
                     agentFacade.consolidate(session.id)
+                    val name = _uiState.value.personaName
                     _uiState.update {
-                        it.copy(isConsolidating = false, notice = "她想了会儿，把这段日子收好了")
+                        it.copy(isConsolidating = false, notice = "${name}想了会儿，把这段日子收好了")
                     }
                     return@launch
                 }
+                val name = _uiState.value.personaName
                 val message = when {
-                    report.summarizedMessages == 0 -> "最近没有什么新的，她还在想着之前的事"
-                    report.newMemories > 0 -> "她想起来了，又记住几件关于你的事"
-                    report.reinforcedMemories > 0 -> "她把你又提到的那几件，记得更牢了"
-                    else -> "她把这段日子又过了一遍"
+                    report.summarizedMessages == 0 -> "最近没有什么新的，${name}还在想着之前的事"
+                    report.newMemories > 0 -> "${name}想起来了，又记住几件关于你的事"
+                    report.reinforcedMemories > 0 -> "${name}把你又提到的那几件，记得更牢了"
+                    else -> "${name}把这段日子又过了一遍"
                 }
                 _uiState.update { it.copy(isConsolidating = false, notice = message) }
             } catch (e: Exception) {
@@ -271,8 +276,9 @@ class MemoryViewModel(
                     ),
                 )
             }.onSuccess {
+                val name = _uiState.value.personaName
                 _uiState.update {
-                    it.copy(editing = null, editText = "", notice = "改好了，她会按你说的记")
+                    it.copy(editing = null, editText = "", notice = "改好了，${name}会按你说的记")
                 }
             }.onFailure { error ->
                 _uiState.update {

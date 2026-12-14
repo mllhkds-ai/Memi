@@ -25,10 +25,19 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 运动与健康：只读系统健康连接里的汇总数据，不写入。 -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
 
-    <!-- Android 11+ 包可见性：Shizuku 本体与通知来源应用都需要被看见。 -->
+    <!-- Android 11+ 包可见性：Shizuku 本体、通知来源应用和健康连接都需要被看见。 -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
     <application
@@ -55,6 +64,19 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- 健康连接授权页会按隐式 Intent 查找说明页 Activity：
+                 新版本用 VIEW_PERMISSION_USAGE + HEALTH_PERMISSIONS + DEFAULT；
+                 旧版本用 androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE。
+                 缺了对应的 filter，系统会判为「不支持说明页」并直接关掉授权界面。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
@@ -122,7 +144,7 @@
             </intent-filter>
         </service>
 
-        <!-- 桌面小组件：只读她的名字/相伴天数/下一个提醒。 -->
+        <!-- 桌面小组件：名字/相伴天数/下一个提醒/今日步数、睡眠与消息通知数。 -->
         <receiver
             android:name=".widget.MemiWidgetProvider"
             android:exported="false">

@@ -1,4 +1,4 @@
-﻿package com.memi.agent.generation
+package com.memi.agent.generation
 
 import com.memi.agent.perception.Emotion
 import com.memi.agent.perception.PerceptionResult
@@ -20,6 +20,7 @@ import com.memi.domain.model.MessageRole
 import com.memi.domain.model.Mood
 import com.memi.domain.model.PersonaCore
 import com.memi.domain.model.PersonaGrowth
+import com.memi.domain.model.PersonaDraft
 import com.memi.domain.model.GrowthDial
 import com.memi.domain.model.PetTraits
 import com.memi.domain.model.BigFive
@@ -68,6 +69,7 @@ class PromptBuilder {
         activeReminders: List<String> = emptyList(),
     ): LlmPrompt {
         val context = buildTurnContext(
+            personaName = persona.name,
             state = state,
             plan = plan,
             perception = perception,
@@ -259,6 +261,7 @@ class PromptBuilder {
 
     /** L3：每轮都会变的即时状态，打包成一条注入消息。 */
     private fun buildTurnContext(
+        personaName: String,
         state: DynamicState,
         plan: ReplyPlan,
         perception: PerceptionResult,
@@ -364,7 +367,7 @@ class PromptBuilder {
                     appendLine("【今天可以回顾的素材】")
                     if (toolOutcome.success) {
                         appendLine("- ${toolOutcome.message}")
-                        appendLine("按技能要求改写成米米口吻的回顾，不要罗列数据，不要编造素材之外的内容。")
+                        appendLine("按技能要求改写成${personaName}口吻的回顾，不要罗列数据，不要编造素材之外的内容。")
                     } else {
                         appendLine("- 回顾生成失败：${toolOutcome.message}")
                         appendLine("自然说明，不要强行编一段回顾。")
@@ -539,7 +542,7 @@ class PromptBuilder {
      */
     fun buildMemoryExtraction(
         transcript: String,
-        personaName: String = "米米",
+        personaName: String = PersonaDraft.DEFAULT_NAME,
         sessionId: String? = null,
         previousDigest: String? = null,
         knownFacts: List<String> = emptyList(),
